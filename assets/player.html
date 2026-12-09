@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; frame-src about:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Interactive lesson</title>
+  <style><!-- CSS --></style>
+</head>
+<body>
+  <main class="lesson">
+    <header class="lesson-top">
+      <h1 id="lesson-title"></h1>
+      <button type="button" class="subtle" id="restart" hidden></button>
+    </header>
+    <div class="workspace" id="workspace">
+      <article class="beat" id="beat"></article>
+      <figure class="visual" id="visual" hidden>
+        <div class="stage" id="stage"></div>
+        <figcaption id="caption"></figcaption>
+      </figure>
+    </div>
+    <footer class="lesson-bottom">
+      <button type="button" class="subtle" id="back" hidden></button>
+      <details id="help">
+        <summary id="help-label"></summary>
+        <p id="help-text"></p>
+      </details>
+    </footer>
+  </main>
+  <script id="course" type="application/json"><!-- DATA --></script>
+  <script><!-- PLAYER --></script>
+</body>
+</html>

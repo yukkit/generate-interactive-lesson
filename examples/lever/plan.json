@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "lever-balance",
+  "language": "zh-Hans",
+  "title": "为什么杠杆会平衡？",
+  "summary": "移动砝码，观察力与力臂怎样一起决定平衡。",
+  "start": "intro",
+  "objectives": [{"id": "moment", "text": "用力乘力臂比较支点两侧的力矩。"}],
+  "acts": [{
+    "id": "balance",
+    "objectiveIds": ["moment"],
+    "beats": [
+      {"id": "intro", "type": "explain", "intent": "认识支点、力臂和砝码", "next": "route"},
+      {"id": "route", "type": "branch", "intent": "掌握力矩后进入总结", "skill": "moment", "ifMet": "finish", "ifMissing": "move"},
+      {"id": "move", "type": "explore", "intent": "让两侧的力矩相等", "goal": {"control": "right-distance", "equals": 4}, "next": "check"},
+      {"id": "check", "type": "mcq", "intent": "辨认平衡时相等的物理量", "next": "route", "onWrong": "hint", "grants": ["moment"]},
+      {"id": "hint", "type": "explain", "intent": "对照不等重砝码如何平衡", "next": "check"},
+      {"id": "finish", "type": "end", "intent": "归纳力矩平衡"}
+    ]
+  }]
+}

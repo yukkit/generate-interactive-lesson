@@ -1,0 +1,4 @@
+interface:
+  display_name: "Generate Interactive Lesson"
+  short_description: "Generate a branching, playable HTML lesson"
+  default_prompt: "Use $generate-interactive-lesson to turn my teaching material into a playable HTML lesson."

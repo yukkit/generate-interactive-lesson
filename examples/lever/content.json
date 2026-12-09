@@ -1,0 +1,43 @@
+{
+  "tutor": {
+    "brief": "这个示例使用可忽略自重的理想杠杆，两个向下的力作用在水平标尺上。左侧 2 N、力臂 6 cm。右侧 3 N、力臂由学生调整。示意图随力矩符号改变倾斜方向，倾斜角只作定性提示。",
+    "fallback": "把力的大小和它到支点的垂直距离相乘。左边一直是 2 × 6。比较右边的乘积，找出它与左边一样大的位置。"
+  },
+  "figures": {
+    "lever": {"kind": "html", "title": "杠杆倾斜方向示意图与两侧力矩", "file": "lever.html", "controls": ["right-distance"], "scenes": {"apparatus": ["pivot", "left", "right"], "values": ["pivot", "left", "right", "moments"]}}
+  },
+  "beats": {
+    "intro": {
+      "title": "哪一边会往下？",
+      "text": "支点左侧挂着 2 N 的砝码，离支点 6 厘米。右侧的砝码重 3 N，离支点 2 厘米。先观察图，再比较两侧把杠杆转动的作用。",
+      "figure": {"id": "lever", "scene": "apparatus", "values": {"right-distance": 2}, "highlight": ["pivot"]}
+    },
+    "move": {
+      "title": "移动右侧的砝码",
+      "text": "左侧力矩是 2 × 6 = 12 N·cm。调整右侧砝码到支点的距离，让两边力矩相等。",
+      "hint": "右侧砝码重 3 N。试着让 3 × 距离等于 12。",
+      "controls": [{"id": "right-distance", "type": "range", "label": "右侧力臂", "min": 1, "max": 7, "step": 1, "initial": 2, "unit": "cm"}],
+      "figure": {"id": "lever", "scene": "values"}
+    },
+    "check": {
+      "title": "平衡时，什么相等？",
+      "text": "左边是 2 N，右边是 3 N。杠杆现在保持水平。下面哪个量在两侧相同？",
+      "choices": [
+        {"label": "砝码受到的重力", "correct": false, "feedback": "左边是 2 N，右边是 3 N，两边的重力大小不同。"},
+        {"label": "重力乘以力臂", "correct": true, "feedback": "两侧乘积都是 12 N·cm，转动方向相反，杠杆因此平衡。"},
+        {"label": "砝码到支点的距离", "correct": false, "feedback": "左边 6 厘米，右边 4 厘米。可以用距离和重力一起判断。"}
+      ],
+      "figure": {"id": "lever", "scene": "values", "values": {"right-distance": 4}}
+    },
+    "hint": {
+      "title": "比较两个乘积",
+      "text": "左边 2 × 6，右边 3 × 4。较重的砝码更靠近支点，因此两个乘积相等。带着这个比较回去选一次。",
+      "figure": {"id": "lever", "scene": "values", "values": {"right-distance": 4}, "highlight": ["moments"]}
+    },
+    "finish": {
+      "title": "力矩大小相等，转动方向相反",
+      "text": "在这个理想杠杆上，力矩大小等于力乘力臂。两侧力矩大小相等时，杠杆平衡。",
+      "figure": {"id": "lever", "scene": "values", "values": {"right-distance": 4}}
+    }
+  }
+}
