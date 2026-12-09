@@ -4,40 +4,145 @@
     "fallback": "把力的大小和它到支点的垂直距离相乘。左边一直是 2 × 6。比较右边的乘积，找出它与左边一样大的位置。"
   },
   "figures": {
-    "lever": {"kind": "html", "title": "杠杆倾斜方向示意图与两侧力矩", "file": "lever.html", "controls": ["right-distance"], "scenes": {"apparatus": ["pivot", "left", "right"], "values": ["pivot", "left", "right", "moments"]}}
+    "lever": {
+      "kind": "html",
+      "title": "改变右侧砝码到支点的距离，观察杠杆的倾斜",
+      "file": "lever.html",
+      "controls": [
+        "right-distance"
+      ],
+      "scenes": {
+        "apparatus": [
+          "pivot",
+          "left",
+          "right"
+        ],
+        "values": [
+          "pivot",
+          "left",
+          "right",
+          "moments"
+        ],
+        "motion": [
+          "pivot",
+          "left",
+          "right"
+        ]
+      }
+    }
   },
   "beats": {
     "intro": {
-      "title": "哪一边会往下？",
-      "text": "支点左侧挂着 2 N 的砝码，离支点 6 厘米。右侧的砝码重 3 N，离支点 2 厘米。先观察图，再比较两侧把杠杆转动的作用。",
-      "figure": {"id": "lever", "scene": "apparatus", "values": {"right-distance": 2}, "highlight": ["pivot"]}
+      "title": "重的一边一定会下沉吗？",
+      "text": "左边挂 2 N 的砝码，离支点 6 厘米。右边挂 3 N，离支点 2 厘米。现在杠杆被扶住了。松手后，你猜哪边会下来？",
+      "figure": {
+        "id": "lever",
+        "scene": "apparatus",
+        "values": {
+          "right-distance": 2
+        }
+      }
+    },
+    "try": {
+      "title": "松手，再移动砝码",
+      "text": "先看哪一端下沉。再把右边的砝码往外移，看看哪一端先抬起来。",
+      "hint": "试着把右侧砝码从最靠近支点的位置慢慢向外移，留意杠杆经过水平的时刻。",
+      "controls": [
+        {
+          "id": "right-distance",
+          "type": "range",
+          "label": "右侧砝码到支点的距离",
+          "min": 1,
+          "max": 7,
+          "step": 1,
+          "initial": 2,
+          "unit": "cm"
+        }
+      ],
+      "figure": {
+        "id": "lever",
+        "scene": "motion",
+        "highlight": [
+          "left",
+          "right"
+        ]
+      }
     },
     "move": {
-      "title": "移动右侧的砝码",
-      "text": "左侧力矩是 2 × 6 = 12 N·cm。调整右侧砝码到支点的距离，让两边力矩相等。",
+      "title": "让杠杆停在水平",
+      "text": "数字按横杆水平时计算，倾斜只表示转动方向。移动右边的砝码，让两个数字一样大。",
       "hint": "右侧砝码重 3 N。试着让 3 × 距离等于 12。",
-      "controls": [{"id": "right-distance", "type": "range", "label": "右侧力臂", "min": 1, "max": 7, "step": 1, "initial": 2, "unit": "cm"}],
-      "figure": {"id": "lever", "scene": "values"}
+      "controls": [
+        {
+          "id": "right-distance",
+          "type": "range",
+          "label": "右侧力臂",
+          "min": 1,
+          "max": 7,
+          "step": 1,
+          "initial": 2,
+          "unit": "cm"
+        }
+      ],
+      "figure": {
+        "id": "lever",
+        "scene": "values"
+      }
     },
     "check": {
       "title": "平衡时，什么相等？",
       "text": "左边是 2 N，右边是 3 N。杠杆现在保持水平。下面哪个量在两侧相同？",
       "choices": [
-        {"label": "砝码受到的重力", "correct": false, "feedback": "左边是 2 N，右边是 3 N，两边的重力大小不同。"},
-        {"label": "重力乘以力臂", "correct": true, "feedback": "两侧乘积都是 12 N·cm，转动方向相反，杠杆因此平衡。"},
-        {"label": "砝码到支点的距离", "correct": false, "feedback": "左边 6 厘米，右边 4 厘米。可以用距离和重力一起判断。"}
+        {
+          "label": "砝码受到的重力",
+          "correct": false,
+          "feedback": "左边是 2 N，右边是 3 N，两边的重力大小不同。",
+          "misconception": "mass-only"
+        },
+        {
+          "label": "重力乘以力臂",
+          "correct": true,
+          "feedback": "两侧乘积都是 12 N·cm，转动方向相反，杠杆因此平衡。"
+        },
+        {
+          "label": "砝码到支点的距离",
+          "correct": false,
+          "feedback": "左边 6 厘米，右边 4 厘米。可以用距离和重力一起判断。",
+          "misconception": "distance-only"
+        }
       ],
-      "figure": {"id": "lever", "scene": "values", "values": {"right-distance": 4}}
+      "figure": {
+        "id": "lever",
+        "scene": "values",
+        "values": {
+          "right-distance": 4
+        }
+      }
     },
     "hint": {
       "title": "比较两个乘积",
       "text": "左边 2 × 6，右边 3 × 4。较重的砝码更靠近支点，因此两个乘积相等。带着这个比较回去选一次。",
-      "figure": {"id": "lever", "scene": "values", "values": {"right-distance": 4}, "highlight": ["moments"]}
+      "figure": {
+        "id": "lever",
+        "scene": "values",
+        "values": {
+          "right-distance": 4
+        },
+        "highlight": [
+          "moments"
+        ]
+      }
     },
     "finish": {
       "title": "力矩大小相等，转动方向相反",
-      "text": "在这个理想杠杆上，力矩大小等于力乘力臂。两侧力矩大小相等时，杠杆平衡。",
-      "figure": {"id": "lever", "scene": "values", "values": {"right-distance": 4}}
+      "text": "重的一边也可以翘起来。要比较的是两边的力矩，也就是力 × 力臂。它们大小相等、转动方向相反时，杠杆就平衡。",
+      "figure": {
+        "id": "lever",
+        "scene": "values",
+        "values": {
+          "right-distance": 4
+        }
+      }
     }
   }
 }

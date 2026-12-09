@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { evaluateExpression } from "./expression.mjs";
 import { assemble } from "./lesson.ts";
 import { validateContent, validatePlan } from "./validate.mjs";
 
@@ -21,6 +22,7 @@ async function readCourseAsset(root, path, output) {
     throw new Error(`Course asset must stay within the content directory: ${path}`);
   }
   if (source === output) throw new Error(`Output would overwrite a course asset: ${path}`);
+  if (!(await stat(source)).isFile()) throw new Error(`Course asset must be a regular file: ${path}`);
   return readFile(source);
 }
 
@@ -30,26 +32,20 @@ async function embedMedia(root, file, kind, output) {
   return `data:${media[kind][ext]};base64,${(await readCourseAsset(root, file, output)).toString("base64")}`;
 }
 
-async function build(planPath, contentPath, output) {
-  if (extname(output).toLowerCase() !== ".html") throw new Error("Choose an .html path for the standalone lesson");
-  const [planFile, contentFile, previousOutput] = await Promise.all([
-    realpath(planPath),
-    realpath(contentPath),
-    realpath(output).catch(error => {
-      if (error.code !== "ENOENT") throw error;
-    }),
+export async function compileLesson(plan, content, { root, previousOutput, audit = false, tutorOrigin } = {}) {
+  validateContent(validatePlan(plan), content, plan);
+  return renderLessonDocument(assemble(plan, structuredClone(content)), { root, previousOutput, audit, tutorOrigin });
+}
+
+export async function renderLessonDocument(course, { root, previousOutput, audit = false, tutorOrigin } = {}) {
+  if (tutorOrigin !== undefined) {
+    const url = new URL(tutorOrigin);
+    if (!["https:", "http:"].includes(url.protocol) || url.origin !== tutorOrigin) throw new Error("Tutor origin must be a complete HTTP origin");
+  }
+  const [shell, style, runtime, player, tutor] = await Promise.all([
+    localAsset("player.html"), localAsset("player.css"), readFile(new URL("./runtime.mjs", import.meta.url), "utf8"),
+    localAsset("player.js"), localAsset("tutor.js"),
   ]);
-  if ([planFile, contentFile].includes(previousOutput)) throw new Error("Output would overwrite a course input");
-  const [plan, content, root, shell, style, player] = await Promise.all([
-    readJson(planPath),
-    readJson(contentPath),
-    realpath(dirname(resolve(contentPath))),
-    localAsset("player.html"),
-    localAsset("player.css"),
-    localAsset("player.js"),
-  ]);
-  validateContent(validatePlan(plan), content);
-  const course = assemble(plan, content);
   for (const figure of Object.values(course.figures)) {
     if (figure.kind === "image") figure.src = await embedMedia(root, figure.file, "image", previousOutput);
     if (figure.kind === "html") {
@@ -66,10 +62,13 @@ async function build(planPath, contentPath, output) {
   const revision = createHash("sha256").update(JSON.stringify(course)).digest("hex").slice(0, 20);
   const replacements = {
     CSS: style,
-    DATA: scriptJson({ ...course, revision }),
-    PLAYER: player,
+    DATA: scriptJson({ ...course, revision, audit, tutorOrigin }),
+    PLAYER: [evaluateExpression.toString(), runtime.replace(/^import .*;\n/gm, "").replace(/^export /gm, ""), tutor, player].join("\n"),
   };
-  const html = shell.replace(/<!-- (CSS|DATA|PLAYER) -->/g, (_, key) => replacements[key]);
+  return { course, html: shell.replace(/<!-- (CSS|DATA|PLAYER) -->/g, (_, key) => replacements[key]) };
+}
+
+export async function writeHtml(output, html) {
   await mkdir(dirname(resolve(output)), { recursive: true });
   const temporary = `${output}.${randomUUID()}.tmp`;
   try {
@@ -80,18 +79,36 @@ async function build(planPath, contentPath, output) {
   }
 }
 
-const [mode, ...args] = process.argv.slice(2);
-try {
-  if (mode === "plan" && args.length === 1) {
-    validatePlan(await readJson(args[0]));
-    console.log("Plan passed.");
-  } else if (mode === "build" && args.length === 3) {
-    await build(...args);
-    console.log(`Built ${args[2]}`);
-  } else {
-    throw new Error("Usage: node scripts/build.mjs plan plan.json | build plan.json content.json output.html");
+export async function build(planPath, contentPath, output) {
+  if (extname(output).toLowerCase() !== ".html") throw new Error("Choose an .html path for the standalone lesson");
+  const [planFile, contentFile, previousOutput, root] = await Promise.all([
+    realpath(planPath),
+    realpath(contentPath),
+    realpath(output).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+    }),
+    realpath(dirname(resolve(contentPath))),
+  ]);
+  if ([planFile, contentFile].includes(previousOutput)) throw new Error("Output would overwrite a course input");
+  const [plan, content] = await Promise.all([readJson(planFile), readJson(contentFile)]);
+  const { html } = await compileLesson(plan, content, { root, previousOutput });
+  await writeHtml(output, html);
+}
+
+if (import.meta.main) {
+  const [mode, ...args] = process.argv.slice(2);
+  try {
+    if (mode === "plan" && args.length === 1) {
+      validatePlan(await readJson(args[0]));
+      console.log("Plan passed.");
+    } else if (mode === "build" && args.length === 3) {
+      await build(...args);
+      console.log(`Built ${args[2]}`);
+    } else {
+      throw new Error("Usage: node scripts/build.mjs plan plan.json | build plan.json content.json output.html");
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
   }
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
 }

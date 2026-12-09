@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html, body { height: 100%; margin: 0; background: #eff3ee; }
+    svg { width: 100%; height: 100%; display: block; }
+    text {
+      fill: #263b36;
+      font: 600 17px "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .reading { font-size: 19px; font-weight: 750; }
+    .muted { fill: #49615a; }
+    .spacing { stroke: #9b471e; stroke-width: 1.8; fill: none; }
+    .focus .reading { fill: #8b391a; }
+    .focus .spacing { stroke-width: 3; }
+    .focus .compare-card { fill: #f4e4cf; stroke: #9b471e; stroke-width: 1.5; }
+  </style>
+</head>
+<body>
+  <svg viewBox="0 0 480 360" role="img" aria-label="双缝装置、亮暗条纹和亮纹间距">
+    <defs>
+      <linearGradient id="band">
+        <stop offset="0" stop-color="#ffeac0" stop-opacity="0"/>
+        <stop offset=".15" stop-color="#ed6b38" stop-opacity=".21"/>
+        <stop offset=".25" stop-color="#ff914e" stop-opacity=".46"/>
+        <stop offset=".37" stop-color="#ffb875" stop-opacity=".81"/>
+        <stop offset=".5" stop-color="#fff3ca"/>
+        <stop offset=".63" stop-color="#ffb875" stop-opacity=".81"/>
+        <stop offset=".75" stop-color="#ff914e" stop-opacity=".46"/>
+        <stop offset=".85" stop-color="#ed6b38" stop-opacity=".21"/>
+        <stop offset="1" stop-color="#ffeac0" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+
+    <g data-part="apparatus">
+      <rect x="22" y="21" width="436" height="129" rx="14" fill="#e0e9e1"/>
+      <rect x="39" y="77" width="57" height="22" rx="6" fill="#294841"/>
+      <circle cx="96" cy="88" r="5" fill="#bd542b"/>
+      <path id="beam" fill="#d46a3d" fill-opacity=".17"/>
+      <path id="rays" stroke="#a84824" stroke-width="2" fill="none"/>
+      <path id="slit-plate" stroke="#294841" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <path id="screen-edge" stroke="#294841" stroke-width="5" stroke-linecap="round"/>
+      <path id="distance-guide" stroke="#58776b" stroke-width="1.5" fill="none"/>
+      <text x="38" y="135">600 nm 激光</text>
+      <text id="slits-label" x="166" y="50" text-anchor="middle"></text>
+      <text id="distance-label" y="135" text-anchor="middle" class="muted"></text>
+      <text id="screen-label" y="50" text-anchor="middle">屏幕</text>
+    </g>
+
+    <g data-part="screen">
+      <text x="30" y="183">屏上亮纹</text>
+      <text x="450" y="183" text-anchor="end" class="muted">位置（mm）</text>
+      <svg id="main-pattern" x="30" y="196" width="420" height="80" viewBox="0 0 420 80"
+           overflow="hidden" aria-hidden="true"></svg>
+      <path d="M30 281v6 M100 281v6 M170 281v6 M240 281v8 M310 281v6 M380 281v6 M450 281v6"
+            fill="none" stroke="#577269" stroke-width="1.5"/>
+      <g text-anchor="middle" class="muted">
+        <text x="30" y="304">−15</text><text x="100" y="304">−10</text>
+        <text x="170" y="304">−5</text><text x="240" y="304">0</text>
+        <text x="310" y="304">5</text><text x="380" y="304">10</text><text x="450" y="304">15</text>
+      </g>
+    </g>
+
+    <g data-part="measure">
+      <path id="measure-guides" stroke="#ffefc5" stroke-width="1.5" fill="none" stroke-dasharray="3 3"/>
+      <path id="measure-line" class="spacing"/>
+      <text id="spacing-label" x="30" y="339" class="reading" aria-live="polite"></text>
+    </g>
+
+    <g data-part="compare" visibility="hidden">
+      <text id="compare-heading" x="30" y="38" class="reading"></text>
+      <rect x="22" y="55" width="436" height="126" rx="12" fill="#e2eae1"/>
+      <text id="before-label" x="38" y="84"></text>
+      <text id="before-reading" x="442" y="84" text-anchor="end" class="reading"></text>
+      <svg id="before-pattern" x="30" y="99" width="420" height="62" viewBox="0 0 420 62"
+           overflow="hidden" aria-hidden="true"></svg>
+      <g data-part="adjusted">
+        <rect x="22" y="198" width="436" height="126" rx="12" fill="#e2eae1" class="compare-card"/>
+        <text id="after-label" x="38" y="226"></text>
+        <text id="after-reading" x="442" y="226" text-anchor="end" class="reading"></text>
+        <svg id="after-pattern" x="30" y="241" width="420" height="62" viewBox="0 0 420 62"
+             overflow="hidden" aria-hidden="true"></svg>
+      </g>
+      <text x="240" y="350" text-anchor="middle" class="muted">两块屏幕使用相同的刻度</text>
+    </g>
+  </svg>
+
+  <script>
+    const get = id => document.getElementById(id);
+    const svgNamespace = "http://www.w3.org/2000/svg";
+    const scale = 14;
+    const stripeWidth = 420;
+    const laserWavelengthNm = 600;
+    const spacing = ({ gap, distance }) => laserWavelengthNm * distance / (1000 * gap);
+    const asMillimetres = value => Number(value.toFixed(2)) + " mm";
+    const gapLabel = value => value.toFixed(2) + " mm";
+    const referenceExperiment = { gap: .2, distance: 2 };
+
+    function drawPattern(id, interval, height) {
+      const pattern = get(id);
+      const backing = document.createElementNS(svgNamespace, "rect");
+      backing.setAttribute("width", stripeWidth);
+      backing.setAttribute("height", height);
+      backing.setAttribute("fill", "#231815");
+
+      const bands = [];
+      const period = interval * scale;
+      const count = Math.ceil(stripeWidth / (2 * period));
+      for (let index = -count; index <= count; index++) {
+        const band = document.createElementNS(svgNamespace, "rect");
+        band.setAttribute("x", stripeWidth / 2 + (index - .5) * period);
+        band.setAttribute("width", period);
+        band.setAttribute("height", height);
+        band.setAttribute("fill", "url(#band)");
+        bands.push(band);
+      }
+      pattern.replaceChildren(backing, ...bands);
+    }
+
+    function drawSetup(experiment) {
+      const { gap, distance } = experiment;
+      const screenX = 265 + 38 * distance;
+      const separation = 12 + 22 * gap;
+      const upper = 88 - separation / 2;
+      const lower = 88 + separation / 2;
+      const interval = spacing(experiment);
+      const neighbor = 240 + interval * scale;
+
+      get("beam").setAttribute("d", `M96 88 166 ${upper - 4} ${screenX} 72 V107 L166 ${lower + 4}Z`);
+      get("rays").setAttribute("d", `M96 88 166 ${upper} ${screenX} 88 M96 88 166 ${lower} ${screenX} 88`);
+      get("slit-plate").setAttribute("d", `M166 61 V${upper - 5} M166 ${upper + 5} V${lower - 5} M166 ${lower + 5} V113`);
+      get("screen-edge").setAttribute("d", `M${screenX} 60 V116`);
+      get("distance-guide").setAttribute("d", `M168 120 H${screenX - 2} M168 115v10 M${screenX - 2} 115v10`);
+      get("slits-label").textContent = "缝距 " + gapLabel(gap);
+      get("screen-label").setAttribute("x", screenX);
+      get("distance-label").setAttribute("x", (166 + screenX) / 2);
+      get("distance-label").textContent = "屏距 " + distance + " m";
+      get("measure-guides").setAttribute("d", `M240 258 V276 M${neighbor} 258 V276`);
+      get("measure-line").setAttribute("d", `M240 313 V321 M240 317 H${neighbor} M${neighbor} 313 V321`);
+      get("spacing-label").textContent = "相邻亮纹相距 " + asMillimetres(interval);
+      drawPattern("main-pattern", interval, 80);
+    }
+
+    const comparisons = {
+      "compare-screen": {
+        heading: "缝距维持 0.60 mm，移远屏幕",
+        before: { gap: .6, distance: 1.5, label: "屏距 1.5 m" },
+        after: { gap: .6, distance: 3, label: "屏距 3 m" }
+      },
+      "compare-slits": {
+        heading: "屏距维持 3 m，拉开双缝",
+        before: { gap: .3, distance: 3, label: "缝距 0.30 mm" },
+        after: { gap: .6, distance: 3, label: "缝距 0.60 mm" }
+      },
+      "compare-result": {
+        heading: "两种摆法，同一个亮纹间距",
+        before: { ...referenceExperiment, label: "0.20 mm · 2 m" },
+        after: { gap: .4, distance: 4, label: "0.40 mm · 4 m" }
+      }
+    };
+
+    function drawComparison({ heading, before, after, precision }) {
+      get("compare-heading").textContent = heading;
+      for (const [position, experiment] of [["before", before], ["after", after]]) {
+        const interval = spacing(experiment);
+        get(position + "-label").textContent = experiment.label;
+        const reading = precision === undefined ? asMillimetres(interval) : interval.toFixed(precision) + " mm";
+        get(position + "-reading").textContent = "间距 " + reading;
+        drawPattern(position + "-pattern", interval, 62);
+      }
+    }
+
+    addEventListener("message", event => {
+      if (event.source !== parent || event.data?.type !== "lesson-figure-state") return;
+      const { values, parts, scene, highlight } = event.data;
+      for (const part of document.querySelectorAll("[data-part]")) {
+        part.setAttribute("visibility", parts.includes(part.dataset.part) ? "visible" : "hidden");
+        part.classList.toggle("focus", highlight.includes(part.dataset.part));
+      }
+      const experiment = { gap: values["slit-gap"], distance: values["screen-distance"] };
+      if (scene === "target") {
+        drawComparison({
+          heading: "比较两块屏上的条纹",
+          before: { ...referenceExperiment, label: "参考条纹" },
+          after: { ...experiment, label: "你的实验" },
+          precision: 2,
+        });
+      } else if (Object.hasOwn(comparisons, scene)) {
+        drawComparison(comparisons[scene]);
+      } else {
+        drawSetup(experiment);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,10 +1,21 @@
 export type Control =
   | { id: string; label: string; type: "range"; min: number; max: number; step: number; initial: number; unit?: string }
-  | { id: string; label: string; type: "toggle"; initial: boolean };
+  | { id: string; label: string; type: "toggle"; initial: boolean }
+  | { id: string; label: string; type: "text"; initial: string; maxLength?: number; samples?: string[] }
+  | { id: string; label: string; type: "select"; initial: string; options: {value: string; label: string}[] };
 
-export type Goal = { control: string; equals: number | boolean };
-export type Choice = { label: string; correct: boolean; feedback: string };
-export type Cue = { at: number; highlight: string[] };
+export type GoalCondition = { control: string } & (
+  | { equals: number | boolean | string; between?: never }
+  | { equals?: never; between: [number, number] }
+);
+export type Goal = GoalCondition | { all: GoalCondition[] } | {
+  expression: string;
+  variables: Record<string, string>;
+  between: [number, number];
+  sample: Record<string, number>;
+};
+export type Choice = { label: string; correct: boolean; feedback: string; misconception?: string };
+export type Cue = { at: number; highlight?: string[]; anchor?: string; scene?: string; layers?: Record<string, boolean> };
 export type Value = number | { control: string; scale?: number; offset?: number };
 export type Shape =
   | { type: "line"; x1: Value; y1: Value; x2: Value; y2: Value }
@@ -14,12 +25,12 @@ export type Shape =
   | { type: "text"; x: Value; y: Value; label: string };
 
 export type Part = Shape & { id: string; tone: "ink" | "accent" | "muted" };
-export type Figure = { title: string } & (
+export type Figure = { title: string; layers?: Record<string, string[]> } & (
   | { kind: "svg"; controls: string[]; scenes: Record<string, string[]>; viewBox: [number, number, number, number]; parts: Part[] }
   | { kind: "html"; controls: string[]; scenes: Record<string, string[]>; file: string }
   | { kind: "image"; file: string }
 );
-export type FigurePose = { id: string; scene?: string; values?: Record<string, number | boolean>; highlight?: string[] };
+export type FigurePose = { id: string; scene?: string; values?: Record<string, number | boolean | string>; highlight?: string[]; layers?: Record<string, boolean> };
 
 export type BeatText = {
   title: string;
@@ -27,14 +38,15 @@ export type BeatText = {
   hint?: string;
   figure?: FigurePose;
   audio?: string;
+  narration?: string;
   cues?: Cue[];
 };
 
 type BeatBase = { id: string; intent: string };
-export type Explain = BeatBase & { type: "explain"; next: string };
-export type Explore = BeatBase & { type: "explore"; next: string; goal: Goal };
-export type Question = BeatBase & { type: "mcq"; next: string; onWrong: string; grants?: string[] };
-export type Branch = BeatBase & { type: "branch"; skill: string; ifMet: string; ifMissing: string };
+export type Explain = BeatBase & { type: "explain"; next: string; autoAdvance?: "audio" };
+export type Explore = BeatBase & { type: "explore"; next: string; goal?: Goal };
+export type Question = BeatBase & { type: "mcq"; next: string; onWrong: string; grants?: string[]; misconceptions?: Record<string, string> };
+export type Branch = BeatBase & { type: "branch"; ifMet: string; ifMissing: string } & ({ skill: string; misconception?: never } | { skill?: never; misconception: string });
 export type End = BeatBase & { type: "end" };
 export type BeatPlan = Explain | Explore | Question | Branch | End;
 
@@ -46,16 +58,17 @@ export type Plan = {
   start: string;
   summary: string;
   objectives: { id: string; text: string }[];
-  acts: { id: string; objectiveIds: string[]; beats: BeatPlan[] }[];
+  sourceUnitIds?: string[];
+  acts: { id: string; objectiveIds: string[]; sourceUnitIds?: string[]; beats: BeatPlan[] }[];
 };
 
 export type BeatContent = BeatText & { controls?: Control[]; choices?: Choice[] };
-export type Content = { beats: Record<string, BeatContent>; figures: Record<string, Figure>; tutor: { brief: string; fallback: string } };
+export type Content = { labels?: Record<string, string>; beats: Record<string, BeatContent>; figures: Record<string, Figure>; tutor: { brief: string; fallback: string } };
 
 export const explain = (beat: Omit<Explain, "type">, text: BeatText) => ({ ...beat, ...text, type: "explain" as const });
 export const explorable = (beat: Omit<Explore, "type">, text: BeatText & { controls: Control[] }) => ({ ...beat, ...text, type: "explore" as const });
 export const mcq = (beat: Omit<Question, "type">, text: BeatText & { choices: Choice[] }) => ({ ...beat, ...text, type: "mcq" as const });
-export const branch = (beat: Omit<Branch, "type">) => ({ ...beat, type: "branch" as const });
+export const branch = (beat: Branch) => ({ ...beat, type: "branch" as const });
 export const finish = (beat: Omit<End, "type">, text: BeatText) => ({ ...beat, ...text, type: "end" as const });
 export type Beat = ReturnType<typeof explain | typeof explorable | typeof mcq | typeof branch | typeof finish>;
 
@@ -63,7 +76,7 @@ export function nextTargets(beat: BeatPlan): string[] {
   switch (beat.type) {
     case "explain":
     case "explore": return [beat.next];
-    case "mcq": return [beat.next, beat.onWrong];
+    case "mcq": return [beat.next, beat.onWrong, ...Object.values(beat.misconceptions ?? {})];
     case "branch": return [beat.ifMet, beat.ifMissing];
     case "end": return [];
   }
@@ -85,11 +98,12 @@ export function assemble(plan: Plan, content: Content) {
     id: plan.id,
     title: plan.title,
     summary: plan.summary,
-    language: plan.language,
+    language: new Intl.Locale(plan.language).toString(),
     start: plan.start,
     objectives: plan.objectives.map(objective => objective.text),
     figures: content.figures,
     tutor: content.tutor,
+    labels: content.labels,
     beats: Object.fromEntries(beats.map(beat => [beat.id, beat])),
   };
 }

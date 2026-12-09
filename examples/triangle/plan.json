@@ -12,7 +12,7 @@
     "beats": [
       {"id": "intro", "type": "explain", "intent": "观察三角形与外框的关系", "next": "height"},
       {"id": "height", "type": "explore", "intent": "固定底边并观察高度变化", "goal": {"control": "height", "equals": 6}, "next": "check"},
-      {"id": "check", "type": "mcq", "intent": "判断底为 8、高为 6 的面积", "next": "finish", "onWrong": "remediation"},
+      {"id": "check", "type": "mcq", "intent": "判断底为 8、高为 6 的面积", "next": "finish", "onWrong": "remediation", "grants": ["triangle-area"]},
       {"id": "remediation", "type": "explain", "intent": "用长方形的对角线解释为什么除以二", "next": "check"},
       {"id": "finish", "type": "end", "intent": "归纳底与垂直高的关系"}
     ]

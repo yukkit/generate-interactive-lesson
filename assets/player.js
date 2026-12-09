@@ -2,65 +2,51 @@
   "use strict";
   const get = id => document.getElementById(id);
   const lesson = JSON.parse(get("course").textContent);
-  const [primary, region] = lesson.language.toLowerCase().split("-");
-  const han = primary === "zh";
-  const traditional = han && ["hant", "tw", "hk", "mo"].includes(region);
-  const copy = traditional ? {
-    next: "繼續", retry: "查看提示", restart: "重新開始", back: "上一步", help: "學習提示", right: "答對了", wrong: "再想一想", ready: "已達成目標", waiting: "完成操作目標後繼續",
-  } : han ? {
-    next: "继续", retry: "查看提示", restart: "重新开始", back: "上一步", help: "学习提示", right: "答对了", wrong: "再想一想", ready: "已达成目标", waiting: "完成操作目标后继续",
-  } : {
-    next: "Continue", retry: "Review the hint", restart: "Start over", back: "Previous step", help: "Study help", right: "Correct", wrong: "Try again", ready: "Goal reached", waiting: "Meet the goal to continue",
-  };
+  const copy = labelsFor(lesson.language, lesson.labels);
 
   const stage = get("stage");
   const article = get("beat");
+  const intro = get("beat-intro");
+  const actions = get("beat-actions");
   const SVG = "http://www.w3.org/2000/svg";
   const CHILD_POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
-  const storageKey = `interactive-lesson/${lesson.id}/${lesson.revision}`;
-  let history = [];
-  let state = begin(lesson.start);
+  const storageKey = `interactive-lesson/${lesson.id}/${lesson.revision}/events`;
+  let events = [];
+  let session = startSession(lesson);
+  let state = session.current;
   let activeFigure;
   let paintFigure;
+  let tutorHighlight;
+  let visibleFigure;
+  let cancelTutor = () => {};
 
-  function begin(id, skills = []) {
-    let beat = lesson.beats[id];
-    if (beat.type === "branch") {
-      id = skills.includes(beat.skill) ? beat.ifMet : beat.ifMissing;
-      beat = lesson.beats[id];
+  try {
+    const saved = lesson.audit ? null : JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    if (Array.isArray(saved)) {
+      const restored = replayLesson(lesson, saved);
+      if (restored) {
+        events = saved;
+        session = restored;
+        state = restored.current;
+      }
     }
-    const values = Object.fromEntries((beat.controls ?? []).map(control => [control.id, control.initial]));
-    return { id, skills, values, answer: null };
-  }
+  } catch {}
 
-  function validSnapshot(snapshot) {
-    if (!snapshot || !Object.hasOwn(lesson.beats, snapshot.id) || !Array.isArray(snapshot.skills)) return false;
-    const beat = lesson.beats[snapshot.id];
-    return beat.type !== "branch" && snapshot.values && typeof snapshot.values === "object" &&
-      (snapshot.answer === null || (Number.isInteger(snapshot.answer) && Boolean(beat.choices?.[snapshot.answer])));
-  }
-
-  function readProgress() {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-    if (saved && validSnapshot(saved.state) && Array.isArray(saved.history) && saved.history.every(validSnapshot)) {
-      ({ state, history } = saved);
+  function dispatch(event, renderPage = true) {
+    const next = transition(lesson, session, event);
+    if (!next) return false;
+    if (event.type === "restart") events = [];
+    else events.push(event);
+    const changesBeat = !["control", "answer"].includes(event.type);
+    cancelTutor();
+    if (changesBeat) tutorHighlight = undefined;
+    session = next;
+    state = next.current;
+    if (!lesson.audit) {
+      try { localStorage.setItem(storageKey, JSON.stringify(events)); } catch {}
     }
-  }
-
-  // Opaque preview frames can deny storage while playback still works within the session.
-  try { readProgress(); } catch {}
-
-  function save() {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({ state, history }));
-    } catch {}
-  }
-
-  function go(id, skills = state.skills) {
-    history.push(state);
-    state = begin(id, skills);
-    save();
-    render(true);
+    if (renderPage) render(changesBeat);
+    return true;
   }
 
   function element(tag, text, className) {
@@ -83,10 +69,10 @@
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", figure.title);
     stage.append(svg);
-    return ({ scene, values, highlight }) => {
+    return ({ parts, values, highlight }) => {
       const val = entry => typeof entry === "number" ? entry :
         Number(values[entry.control]) * (entry.scale ?? 1) + (entry.offset ?? 0);
-      const visible = new Set(figure.scenes[scene]);
+      const visible = new Set(parts);
       const focused = new Set(highlight);
       svg.replaceChildren();
       for (const part of figure.parts) {
@@ -110,7 +96,7 @@
     frame.title = figure.title;
     frame.setAttribute("sandbox", "allow-scripts");
     frame.referrerPolicy = "no-referrer";
-    frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CHILD_POLICY}">${figure.html}`;
+    frame.srcdoc = `<!doctype html><html lang="${lesson.language}"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${CHILD_POLICY}">${figure.html}`;
     let ready = false;
     let current;
     const send = () => frame.contentWindow?.postMessage(current, "*");
@@ -146,39 +132,33 @@
         }
       }
     }
+    visibleFigure = undefined;
     if (paintFigure) {
-      const cue = (lesson.beats[state.id].cues ?? []).findLast(item => item.at <= time);
-      paintFigure({
-        scene: pose.scene,
-        values: { ...pose.values, ...state.values },
-        highlight: cue?.highlight ?? pose.highlight ?? [],
-      });
+      const cues = (lesson.beats[state.id].cues ?? []).filter(item => item.at <= time);
+      const cue = cues.reduce((result, item) => ({
+        ...result, ...item, layers: { ...result.layers, ...item.layers },
+      }), {});
+      const rendered = figurePose(lesson.figures[pose.id], pose, state.values, cue);
+      visibleFigure = rendered;
+      if (tutorHighlight) rendered.highlight = tutorHighlight.filter(id => rendered.parts.includes(id));
+      paintFigure(rendered);
     }
   }
 
-  function reached(beat) {
-    const { control: id, equals } = beat.goal;
-    const control = beat.controls.find(item => item.id === id);
-    if (control.type === "toggle") return state.values[id] === equals;
-    const stepIndex = value => Math.round((value - control.min) / control.step);
-    return stepIndex(state.values[id]) === stepIndex(equals);
-  }
-
   function renderExplore(beat) {
-    const next = action(copy.next, () => {
-      if (reached(beat)) go(beat.next);
-    });
+    const next = action(copy.next, () => dispatch({ type: "advance" }));
     const status = element("p", "", "goal");
     status.setAttribute("role", "status");
     function updateGate() {
-      next.disabled = !reached(beat);
+      next.disabled = !atGoal(beat, state);
       const message = next.disabled ? copy.waiting : copy.ready;
       if (status.textContent !== message) status.textContent = message;
+      status.classList.toggle("reached", !next.disabled);
     }
     for (const control of beat.controls) {
       const row = element("div", undefined, "control");
       const label = element("label", control.label);
-      const input = element("input");
+      const input = element(control.type === "select" ? "select" : "input");
       const id = `control-${control.id}`;
       label.htmlFor = id;
       input.id = id;
@@ -191,62 +171,96 @@
         input.max = control.max;
         input.step = control.step;
         input.value = state.values[control.id];
-        const format = () => {
-          value.textContent = `${input.value}${control.unit ? " " + control.unit : ""}`;
+        const format = new Intl.NumberFormat(lesson.language, { maximumSignificantDigits: 15, useGrouping: false });
+        const updateLabel = () => {
+          value.textContent = `${format.format(input.valueAsNumber)}${control.unit ? " " + control.unit : ""}`;
           input.setAttribute("aria-valuetext", value.textContent);
         };
-        input.addEventListener("input", format);
-        format();
+        input.addEventListener("input", updateLabel);
+        updateLabel();
         row.append(label, value, input);
-      } else {
+      } else if (control.type === "toggle") {
         input.type = "checkbox";
         input.checked = state.values[control.id];
         row.append(input, " ", label);
+      } else {
+        if (control.type === "text") {
+          input.type = "text";
+          input.maxLength = control.maxLength ?? 200;
+        } else {
+          for (const choice of control.options) {
+            const option = element("option", choice.label);
+            option.value = choice.value;
+            input.append(option);
+          }
+        }
+        input.value = state.values[control.id];
+        row.append(label, input);
       }
       input.addEventListener("input", () => {
-        state.values[control.id] = control.type === "range" ? input.valueAsNumber : input.checked;
+        const value = control.type === "range" ? input.valueAsNumber :
+          control.type === "toggle" ? input.checked : input.value;
+        dispatch({ type: "control", control: control.id, value }, false);
         figureFor(beat.figure, article.querySelector("audio")?.currentTime ?? 0);
         updateGate();
-        save();
       });
-      article.append(row);
+      actions.append(row);
     }
-    article.append(status, next);
+    if (beat.goal) actions.append(status);
+    actions.append(next);
     updateGate();
   }
 
   function renderQuestion(beat) {
     const choices = element("div", undefined, "choices");
-    beat.choices.forEach((choice, index) => {
+    const result = element("div");
+    const buttons = beat.choices.map((choice, index) => {
       const button = action(choice.label, () => {
-        state.answer = index;
-        save();
-        render();
-        get("feedback").focus();
+        if (dispatch({ type: "answer", index }, false)) showAnswer()?.focus();
       }, "choice");
-      button.setAttribute("aria-pressed", String(state.answer === index));
-      button.disabled = state.answer !== null;
       choices.append(button);
+      return button;
     });
-    article.append(choices);
-    if (state.answer === null) return;
-    const choice = beat.choices[state.answer];
-    const feedback = element("p", undefined, choice.correct ? "feedback correct" : "feedback");
-    feedback.id = "feedback";
-    feedback.tabIndex = -1;
-    feedback.append(element("strong", choice.correct ? copy.right : copy.wrong), document.createElement("br"), choice.feedback);
-    article.append(feedback, action(choice.correct ? copy.next : copy.retry, () => {
-      const skills = choice.correct ? [...new Set([...state.skills, ...(beat.grants ?? [])])] : state.skills;
-      go(choice.correct ? beat.next : beat.onWrong, skills);
-    }));
+
+    function showAnswer() {
+      buttons.forEach((button, index) => {
+        button.setAttribute("aria-pressed", String(state.answer === index));
+        button.disabled = state.answer !== null;
+      });
+      if (state.answer === null) return undefined;
+      const choice = beat.choices[state.answer];
+      const feedback = element("p", undefined, choice.correct ? "feedback correct" : "feedback");
+      feedback.tabIndex = -1;
+      feedback.append(element("strong", choice.correct ? copy.right : copy.wrong), document.createElement("br"), choice.feedback);
+      result.replaceChildren(feedback, action(choice.correct ? copy.next : copy.retry, () => dispatch({ type: "advance" })));
+      return feedback;
+    }
+
+    actions.append(choices, result);
+    showAnswer();
   }
 
   function render(focus = false) {
     const beat = lesson.beats[state.id];
     article.dataset.beatId = beat.id;
+    const attempt = session.history.findLast(snapshot => snapshot.answer !== null);
+    const remediate = Boolean(attempt && !["mcq", "end"].includes(beat.type) &&
+      !lesson.beats[attempt.id].choices[attempt.answer].correct);
+    const returning = remediate && beat.type === "explain" && beat.next === attempt.id;
+    const phase = get("phase");
+    phase.textContent = copy[remediate ? "remediate" : { explain: "observe", explore: "explore", mcq: "checkpoint", end: "recap" }[beat.type]] ?? "";
+    phase.hidden = !phase.textContent;
     const heading = element("h2", beat.title);
     heading.tabIndex = -1;
-    article.replaceChildren(heading, element("p", beat.text));
+    intro.replaceChildren(heading, element("p", beat.text));
+    if ((beat.id === lesson.start || beat.type === "end") && copy.objectives && lesson.objectives?.length) {
+      const purpose = element("div", undefined, "lesson-objectives");
+      const list = element("ul");
+      lesson.objectives.forEach(objective => list.append(element("li", objective)));
+      purpose.append(element("strong", copy.objectives), list);
+      intro.append(purpose);
+    }
+    actions.replaceChildren();
     figureFor(beat.figure);
     if (beat.audio) {
       const audio = element("audio");
@@ -254,39 +268,106 @@
       audio.preload = "metadata";
       audio.src = beat.audio;
       for (const event of ["timeupdate", "seeked"]) {
-        audio.addEventListener(event, () => figureFor(beat.figure, audio.currentTime));
+        audio.addEventListener(event, () => {
+          if (audio.isConnected) figureFor(beat.figure, audio.currentTime);
+        });
       }
-      article.append(audio);
+      if (beat.autoAdvance === "audio") audio.addEventListener("ended", () => {
+        if (audio.isConnected) dispatch({ type: "advance" });
+      });
+      actions.append(audio);
     }
     if (beat.type === "explore") renderExplore(beat);
     if (beat.type === "mcq") renderQuestion(beat);
-    if (beat.type === "explain") article.append(action(copy.next, () => go(beat.next)));
-    if (beat.type === "end") article.append(action(copy.restart, restart));
-    get("restart").hidden = history.length === 0 || beat.type === "end";
-    get("back").hidden = history.length === 0;
+    if (beat.type === "explain") actions.append(action(returning ? copy.returnToQuestion ?? copy.next : copy.next, () => dispatch({ type: "advance" })));
+    if (beat.type === "end") actions.append(action(copy.restart, restart));
+    get("restart").hidden = session.history.length === 0 || beat.type === "end";
+    get("back").hidden = session.history.length === 0;
     get("help").open = false;
     get("help-text").textContent = beat.hint ?? lesson.tutor.fallback;
     if (focus) heading.focus();
   }
 
   function restart() {
-    history = [];
-    state = begin(lesson.start);
-    save();
-    render(true);
+    dispatch({ type: "restart" });
+  }
+
+  function observation() {
+    return {
+      beatId: state.id,
+      values: state.values,
+      skills: state.skills,
+      misconceptions: state.misconceptions,
+      answer: state.answer,
+      visibleParts: visibleFigure?.parts ?? [],
+      visited: [...new Set(session.history.map(item => item.id))],
+    };
+  }
+
+  function applyTutor(command, response) {
+    const beat = lesson.beats[state.id];
+    switch (command?.type) {
+      case "set-control": {
+        const control = beat.controls?.find(item => item.id === command.control);
+        if (!controlAccepts(control, command.value) ||
+            (control.type === "range" && !Number.isFinite(command.value))) return "control-value-unavailable";
+        const input = get("control-" + control.id);
+        if (control.type === "toggle") input.checked = command.value;
+        else input.value = command.value;
+        input.dispatchEvent(new Event("input"));
+        return null;
+      }
+      case "revisit":
+        return dispatch({ type: "revisit", beat: command.beat }) ? null : "beat-not-visited";
+      case "focus":
+      case "annotate": {
+        if (!Array.isArray(command.parts) || !command.parts.every(id => observation().visibleParts.includes(id))) return "part-not-visible";
+        if (command.type === "annotate" && (typeof command.text !== "string" || command.text.length > 1000)) return "invalid-annotation";
+        tutorHighlight = command.parts;
+        figureFor(beat.figure, article.querySelector("audio")?.currentTime ?? 0);
+        if (command.type === "annotate") response.append(element("span", " " + command.text));
+        return null;
+      }
+      case "explain": {
+        if (typeof command.title !== "string" || command.title.length > 200 ||
+            typeof command.text !== "string" || command.text.length > 4000) return "invalid-explanation";
+        const extra = element("span", undefined, "tutor-explanation");
+        extra.append(element("strong", command.title), element("span", command.text));
+        response.append(extra);
+        return null;
+      }
+      default: return "unsupported-command";
+    }
+  }
+
+  cancelTutor = mountTutor({ lesson, labels: copy, observation, apply: applyTutor });
+  if (lesson.audit) {
+    window.lessonAudit = {
+      enter(id) {
+        session = { current: enterBeat(lesson, id), history: [] };
+        state = session.current;
+        events = [];
+        render();
+      },
+      event: dispatch,
+      cue(at) { figureFor(lesson.beats[state.id].figure, at); },
+      pose(overrides) {
+        const pose = lesson.beats[state.id].figure;
+        figureFor({ ...pose, ...overrides, values: { ...pose.values, ...overrides.values } });
+      },
+      snapshot: () => ({ state, events }),
+    };
   }
 
   document.documentElement.lang = lesson.language;
+  const locale = new Intl.Locale(lesson.language);
+  document.documentElement.dir = locale.getTextInfo?.().direction ?? locale.textInfo?.direction ?? "ltr";
   document.title = lesson.title;
   get("lesson-title").textContent = lesson.title;
   get("restart").textContent = copy.restart;
   get("restart").addEventListener("click", restart);
   get("back").textContent = copy.back;
-  get("back").addEventListener("click", () => {
-    state = history.pop() ?? state;
-    save();
-    render(true);
-  });
+  get("back").addEventListener("click", () => dispatch({ type: "back" }));
   get("help-label").textContent = copy.help;
   render();
 })();

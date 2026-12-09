@@ -5,22 +5,34 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { assemble } from "../scripts/lesson.ts";
+import { inspectLesson } from "../scripts/quality.mjs";
 import { validateContent, validatePlan } from "../scripts/validate.mjs";
 
 const input = async (example, file) => JSON.parse(await readFile(new URL(`../examples/${example}/${file}.json`, import.meta.url)));
 const build = fileURLToPath(new URL("../scripts/build.mjs", import.meta.url));
 
-test("both authored fixtures satisfy their plan and figure contracts", async () => {
-  for (const example of ["triangle", "lever"]) {
+test("authored fixtures satisfy their plan and figure contracts", async () => {
+  for (const example of ["triangle", "lever", "double-slit"]) {
     const plan = await input(example, "plan");
     validateContent(validatePlan(plan), await input(example, "content"));
   }
 });
 
+test("calculated goals require a playable sample that reaches the target", async () => {
+  const plan = await input("double-slit", "plan");
+  const content = await input("double-slit", "content");
+  const challenge = plan.acts[0].beats.find(beat => beat.id === "match-pattern");
+  challenge.goal.sample["slit-gap"] = 0.41;
+  assert.throws(() => validateContent(validatePlan(plan), content), /playable value for the range control "slit-gap"/);
+  challenge.goal.sample["slit-gap"] = 0.5;
+  assert.throws(() => validateContent(validatePlan(plan), content), /sample must produce a finite result within the calculated goal range/);
+});
+
 test("a geometrically connected lesson can be impossible after a mastery check", async () => {
   const plan = await input("lever", "plan");
   const route = plan.acts[0].beats.find(beat => beat.id === "route");
-  route.ifMet = "move";
+  route.ifMet = "try";
   route.ifMissing = "finish";
   assert.throws(() => validatePlan(plan), /unreachable with the available skill grants/);
 });
@@ -57,7 +69,7 @@ test("the CLI bundles local material and retains the last export on rejection", 
     assert.equal(first.status, 0, first.stderr);
     const accepted = await readFile(output, "utf8");
     assert.match(accepted, /lesson-figure-state/);
-    assert.match(accepted, /杠杆与两侧砝码/);
+    assert.match(accepted, /杠杆、支点和悬挂的砝码/);
 
     const figurePath = join(sourceDir, "lever.html");
     const figure = await readFile(figurePath, "utf8");
@@ -77,4 +89,30 @@ test("the CLI bundles local material and retains the last export on rejection", 
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+});
+
+test("a wrong answer follows the misconception arm and every learner can return to the checkpoint", async () => {
+  const plan = await input("triangle", "plan");
+  const content = await input("triangle", "content");
+  const check = plan.acts[0].beats.find(beat => beat.id === "check");
+  check.next = "after-check";
+  check.misconceptions = { rectangle: "mistake-route" };
+  plan.acts[0].beats.push(
+    { id: "after-check", type: "explain", intent: "Follow the mastered route", next: "mistake-route" },
+    { id: "mistake-route", type: "branch", intent: "Only remediate an active misconception", misconception: "rectangle", ifMet: "remediation", ifMissing: "finish" },
+  );
+  content.beats["after-check"] = { title: "After the answer", text: "Reflect on the result before the recap." };
+  content.beats.check.choices[1].misconception = "rectangle";
+  validateContent(validatePlan(plan), content, plan);
+});
+
+test("cohesion checks preserve mathematical signs", async () => {
+  const plan = await input("triangle", "plan");
+  const content = await input("triangle", "content");
+  content.beats.intro.text = "For the same experiment, set x to -2 now.";
+  content.beats.remediation.text = "For the same experiment, set x to 2 now.";
+  assert.ok(!inspectLesson(assemble(plan, content), plan).issues.some(issue => issue.code === "REPEATED_LINE"));
+  content.beats.intro.text = "Compute the exact numerical value of 6!";
+  content.beats.remediation.text = "Compute the exact numerical value of 6";
+  assert.ok(!inspectLesson(assemble(plan, content), plan).issues.some(issue => issue.code === "REPEATED_LINE"));
 });
