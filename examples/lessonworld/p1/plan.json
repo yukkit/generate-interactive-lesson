@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "public-p1",
+  "title": "用单位圆夹出 sin θ / θ 的极限",
+  "summary": "把同一个角对应的小三角形、扇形和外三角形放在一起，就能用面积夹住 sin θ / θ。",
+  "language": "zh-Hans",
+  "start": "observe",
+  "objectives": [
+    {
+      "id": "concept",
+      "text": "当 0 < θ < π/2 时，sin θ ≤ θ ≤ tan θ，所以 cos θ ≤ sin θ/θ ≤ 1。θ 用弧度表示，令 θ 趋近零可得到极限。"
+    }
+  ],
+  "sourceUnitIds": [
+    "source-p1"
+  ],
+  "acts": [
+    {
+      "id": "lesson",
+      "objectiveIds": [
+        "concept"
+      ],
+      "sourceUnitIds": [
+        "source-p1"
+      ],
+      "beats": [
+        {
+          "id": "observe",
+          "type": "explain",
+          "next": "lab",
+          "intent": "形成观察预期"
+        },
+        {
+          "id": "lab",
+          "type": "explore",
+          "next": "checkpoint",
+          "intent": "操作模型并用读数比较"
+        },
+        {
+          "id": "checkpoint",
+          "type": "mcq",
+          "next": "recap",
+          "onWrong": "hint",
+          "grants": [
+            "concept"
+          ],
+          "intent": "检验关键推论"
+        },
+        {
+          "id": "hint",
+          "type": "explain",
+          "next": "checkpoint",
+          "intent": "针对错误给出观察线索"
+        },
+        {
+          "id": "recap",
+          "type": "end",
+          "intent": "概括可迁移的关系"
+        }
+      ]
+    }
+  ]
+}

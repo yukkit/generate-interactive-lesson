@@ -1,0 +1,11 @@
+{
+  "language": "zh-Hans",
+  "objective": "a=2 时，角度从 0 到 π/2，半径从 2 到 2(1+cos θ)。积分 sin θ 时应乘面积元 r dr dθ。",
+  "figureBrief": "转动橙色径向截线，再试把参数 a 改为 1.2。观察交点和第一象限内的积分域是否缩小。",
+  "source": [
+    {
+      "id": "source-p3",
+      "text": "从原点射出一条线。它先穿过 r = 2 的圆，再碰到 r = 2(1+cos θ) 的心形线。\na=2 时，角度从 0 到 π/2，半径从 2 到 2(1+cos θ)。积分 sin θ 时应乘面积元 r dr dθ。\n公开课例参考 https://lessonworld.fly.dev/lessons/p3/index.html"
+    }
+  ]
+}

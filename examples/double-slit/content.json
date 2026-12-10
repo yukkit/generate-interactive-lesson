@@ -1,30 +1,33 @@
 {
   "tutor": {
-    "brief": "依据 Pearson 的 IB DP Physics Higher Level 样章 C.3，第 322–323 页。两条窄缝由同一束 600 nm 激光照亮。中央亮纹的路程差是零，第一条亮纹的路程差是一个波长。近轴条件下相邻亮纹间距 s ≈ λD/d，D 是屏距，d 是缝距。本实验 d 用毫米、D 用米，s 以毫米计时等于 0.6 × D/d。复现目标是 6.00 mm，判断允许 5.95 到 6.05 mm。例如 d=0.20 mm、D=2 m，或 d=0.40 mm、D=4 m，都能达标。迁移题的 0.30 mm、1.5 m 与 0.60 mm、3 m 两组设置都产生 3 mm。示意图省略单缝衍射包络。帮助学生选择一个要改变的量，让学生先试，再比较不同设置产生的结果。",
+    "brief": "依据 Pearson 的 IB DP Physics Higher Level 样章 C.3，第 322–323 页。两条窄缝由同一束 600 nm 激光照亮。中央亮纹的路程差是零，第一条亮纹的路程差是一个波长。近轴条件下相邻亮纹间距 s ≈ λD/d，D 是屏距，d 是缝距。本实验 d 用毫米、D 用米，s 以毫米计时等于 0.6 × D/d。复现目标是 6.00 mm，判断允许 5.95 到 6.05 mm。例如 d=0.20 mm、D=2 m，或 d=0.40 mm、D=4 m，都能达标。迁移题的 0.30 mm、1.5 m 与 0.60 mm、3 m 两组设置都产生 3 mm。示意图省略单缝衍射包络。帮助学生选择一个要改变的量，让学生先试，再比较不同设置产生的结果。 第一幕光源可从 600 nm 红光切换到 450 nm 蓝光，固定 D=2 m、d=0.30 mm，间距由 4.00 mm 变成 3.00 mm。",
     "fallback": "先看 0 mm 处的亮纹，再看它右边最近的一条亮纹。两条亮纹中心之间的距离就是 s。一次只改一个量，看 s 怎样变化。"
   },
   "figures": {
     "interference": {
       "kind": "html",
-      "title": "双缝装置与屏上亮纹。位置以中央亮纹为零点。",
-      "file": "fringes.html",
+      "title": "上方俯视实验台，下方是观察屏上的条纹。",
+      "file": "bench.html",
       "controls": [
         "slit-gap",
-        "screen-distance"
+        "screen-distance",
+        "wavelength"
       ],
       "scenes": {
         "setup": [
-          "apparatus",
+          "slits",
+          "filter",
           "screen"
         ],
         "measure": [
-          "apparatus",
-          "screen",
-          "measure"
+          "slits",
+          "filter",
+          "screen"
         ],
         "target": [
-          "compare",
-          "adjusted"
+          "slits",
+          "filter",
+          "screen"
         ]
       }
     },
@@ -51,43 +54,46 @@
   },
   "beats": {
     "investigate": {
-      "title": "怎样让亮纹离得更远？",
-      "text": "试着做出一组疏条纹和一组密条纹。每次只动一个滑块，观察中央右边第一条亮纹移向哪里。",
-      "hint": "从中央亮纹的 0 mm 刻度往右看。先留住一个滑块的位置，比较另一个滑块在两处时的图样。",
+      "title": "换一种颜色，条纹会怎样？",
+      "text": "先看红光的亮纹。点击左侧的滤片切换成蓝光，比较观察屏上的条纹间距。",
+      "hint": "滤片是激光器上方带彩色圆片的按钮。屏距和缝距保持固定时，波长较短的光产生更密的条纹。",
       "controls": [
         {
-          "id": "slit-gap",
-          "label": "缝距 d",
-          "type": "range",
-          "min": 0.2,
-          "max": 0.6,
-          "step": 0.05,
-          "initial": 0.3,
-          "unit": "mm"
-        },
-        {
-          "id": "screen-distance",
-          "label": "屏距 D",
-          "type": "range",
-          "min": 1,
-          "max": 5,
-          "step": 0.5,
-          "initial": 2,
-          "unit": "m"
+          "id": "wavelength",
+          "label": "激光滤片",
+          "type": "select",
+          "initial": "600",
+          "options": [
+            {
+              "value": "600",
+              "label": "红光 600 nm"
+            },
+            {
+              "value": "450",
+              "label": "蓝光 450 nm"
+            }
+          ],
+          "gesture": {
+            "type": "click"
+          }
         }
       ],
       "figure": {
         "id": "interference",
         "scene": "measure",
         "highlight": [
-          "measure"
-        ]
+          "filter"
+        ],
+        "values": {
+          "screen-distance": 2,
+          "slit-gap": 0.3
+        }
       }
     },
     "match-pattern": {
       "title": "复现参考条纹",
-      "text": "下面是你的实验。用任意缝距和屏距，让相邻亮纹间距达到参考图的 6.00 mm。找到一组后，也可以试试另一组。",
-      "hint": "如果条纹太密，试着只改变屏距。也可以保持屏距，改用缝距达到同样的目标。",
+      "text": "换回红光后，拖动观察屏或双缝夹具，让相邻亮纹的间距达到 6.00 mm。试着找出两种摆法。",
+      "hint": "观察屏沿导轨左右拖动，双缝夹具可以上下拖动。键盘也可以聚焦仪器后用方向键调整。条纹太密时，可以把屏移远，或缩小缝距。",
       "controls": [
         {
           "id": "slit-gap",
@@ -97,7 +103,14 @@
           "max": 0.6,
           "step": 0.05,
           "initial": 0.3,
-          "unit": "mm"
+          "unit": "mm",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0,
+              0.16
+            ]
+          }
         },
         {
           "id": "screen-distance",
@@ -107,16 +120,39 @@
           "max": 5,
           "step": 0.5,
           "initial": 2,
-          "unit": "m"
+          "unit": "m",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0.23,
+              0
+            ]
+          }
         }
       ],
       "figure": {
         "id": "interference",
         "scene": "target",
         "highlight": [
-          "adjusted"
-        ]
-      }
+          "slits",
+          "screen"
+        ],
+        "values": {
+          "wavelength": "600"
+        }
+      },
+      "goalGestures": [
+        {
+          "control": "screen-distance",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0.09,
+              0
+            ]
+          }
+        }
+      ]
     },
     "explain-spacing": {
       "title": "为什么两种摆法能得到同样的条纹？",
@@ -158,7 +194,8 @@
         "scene": "setup",
         "values": {
           "slit-gap": 0.3,
-          "screen-distance": 1.5
+          "screen-distance": 1.5,
+          "wavelength": "600"
         }
       }
     },
@@ -192,6 +229,28 @@
         "id": "comparison",
         "scene": "compare-result"
       }
+    },
+    "calculate-spacing": {
+      "title": "把光屏拉近一点",
+      "text": "红光仍是 600 nm，两条缝相距 0.30 mm。现在把屏幕放到距双缝 1.5 m 的位置。你预测相邻亮纹相隔多少毫米？",
+      "hint": "把 D 用米、d 用毫米代入 s（mm）≈ 0.6D/d。",
+      "response": {
+        "label": "亮纹间距（mm）",
+        "between": [
+          2.97,
+          3.03
+        ],
+        "samples": [
+          "3",
+          "0.003"
+        ],
+        "correctFeedback": "屏距从 2.0 m 变为 1.5 m，条纹间距也变为原来的四分之三，也就是 3.00 mm。",
+        "wrongFeedback": "先检查单位，再想想屏距变近后，间距应该比 4.00 mm 更大还是更小。"
+      }
+    },
+    "recheck-units": {
+      "title": "算完了，还要换到问题里的单位",
+      "text": "在 s ≈ λD/d 中全部用米，结果也是米。波长写成 6.0 × 10⁻⁷ m，缝距写成 3.0 × 10⁻⁴ m。算完再把米乘以 1 000，转成毫米。"
     }
   }
 }

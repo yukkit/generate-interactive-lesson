@@ -1,0 +1,379 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8">
+<style>
+  *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;color:#1f3a49;background:#f8fbfa;font:14px system-ui,sans-serif}
+  body{display:flex;flex-direction:column;padding:0 .75rem .6rem;gap:.2rem}
+  svg{display:block;width:100%;flex:1 1 0;min-height:0;touch-action:none}
+  output{font-variant-numeric:tabular-nums}
+  #result{display:block;text-align:center;color:#294d5b;min-height:1.5em;background:#e7f0ed;border-radius:.3rem;padding:.25rem;font-size:clamp(10px,2.7vw,14px)}
+  #result[hidden]{display:none}#result.focused{background:#f8e1b8;color:#592d17}
+  #controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.25rem .6rem}
+  #controls label{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:.3rem;font-size:clamp(10px,2.6vw,13px)}
+  #controls label:has(textarea){grid-column:1/-1}
+  #controls input:not([type=checkbox]),#controls select,#controls textarea{width:100%;min-width:0;font-size:inherit}
+  #controls :is(input,textarea,select):disabled{opacity:.65}
+  svg [tabindex]:focus-visible{stroke:#b45724;stroke-width:4px}
+</style>
+<svg viewBox="0 0 640 360" role="group" aria-label="用单位圆夹出 sin θ / θ 的极限"></svg>
+<output id="result" data-part="result"></output><div id="controls"></div>
+<script>const spec={"id":"p1","domain":"数学","file":"math","title":"用单位圆夹出 sin θ / θ 的极限","idea":"把同一个角对应的小三角形、扇形和外三角形放在一起，就能用面积夹住 sin θ / θ。","task":"把扇形上的圆点拖向水平轴。观察三块面积趋近于零时，下面两个比值是怎样靠近 1 的。再切换要强调的面积。","takeaway":"当 0 \u003c θ \u003c π/2 时，sin θ ≤ θ ≤ tan θ，所以 cos θ ≤ sin θ/θ ≤ 1。θ 用弧度表示，令 θ 趋近零可得到极限。","controls":[{"id":"angle","label":"弧度 θ","type":"range","min":0.05,"max":1.35,"step":0.05,"initial":0.85,"unit":"","gesture":{"type":"drag","by":[0.13,0.05]}},{"id":"pick","label":"突出面积","type":"select","initial":"0","options":[{"value":"0","label":"内三角形"},{"value":"1","label":"扇形"},{"value":"2","label":"外三角形"}],"gesture":{"type":"choose","value":"1"}}],"quiz":{"question":"当 θ 缩小时，sin θ/θ 的上界是哪一项？","correct":"固定的 1","wrong":"随着 θ 变化的 cos θ","rightFeedback":"1 是上界。cos θ 从下方靠近这个上界。","wrongFeedback":"把 θ ≤ tan θ 改写，得到的是 sin θ/θ ≥ cos θ。"}};
+function evaluateExpression(expression, variables = {}) {
+  if (typeof expression !== "string" || expression.length > 200) throw new Error("Invalid mathematical expression");
+  const tokens = expression.match(/(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|[a-zA-Z]+|[+*/^()-]/gi) ?? [];
+  if (tokens.join("") !== expression.replace(/\s/g, "")) throw new Error("Unknown token in mathematical expression");
+  const functions = { sin: Math.sin, cos: Math.cos, tan: Math.tan, sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, log: Math.log };
+  let cursor = 0;
+  function expect(token) {
+    if (tokens[cursor++] !== token) throw new Error("Unbalanced mathematical expression");
+  }
+  function finite(value) {
+    if (!Number.isFinite(value)) throw new Error("Expression does not have a finite value");
+    return value;
+  }
+  function term() {
+    const token = tokens[cursor++];
+    if (token === "-") return -expressionAt(3);
+    if (token === "+") return expressionAt(3);
+    if (token === "(") {
+      const result = expressionAt(1);
+      expect(")");
+      return result;
+    }
+    if (!token) throw new Error("Incomplete mathematical expression");
+    if (/^(?:\d|\.)/.test(token)) return Number(token);
+    if (Object.hasOwn(functions, token)) {
+      expect("(");
+      const result = expressionAt(1);
+      expect(")");
+      return functions[token](result);
+    }
+    if (token === "pi") return Math.PI;
+    if (Object.hasOwn(variables, token) && Number.isFinite(variables[token])) return variables[token];
+    throw new Error("Unknown mathematical name");
+  }
+  function expressionAt(minimum) {
+    let value = finite(term());
+    const precedence = { "+": 1, "-": 1, "*": 2, "/": 2, "^": 3 };
+    while (Object.hasOwn(precedence, tokens[cursor]) && precedence[tokens[cursor]] >= minimum) {
+      const operation = tokens[cursor++];
+      const right = expressionAt(precedence[operation] + (operation === "^" ? 0 : 1));
+      if (operation === "+") value += right;
+      else if (operation === "-") value -= right;
+      else if (operation === "*") value *= right;
+      else if (operation === "/") value /= right;
+      else value **= right;
+      finite(value);
+    }
+    return value;
+  }
+  const result = expressionAt(1);
+  if (cursor !== tokens.length) throw new Error("Unexpected token in mathematical expression");
+  return result;
+}
+const animate = false;
+const rad = degrees => degrees*pi/180;
+function render(v,scene) {
+  switch (spec.id) {
+    case "p1": return squeeze(v);
+    case "p2": return tetrahedron(v);
+    case "p3": return polar(v);
+    case "p6": return pressure(v);
+    case "p7": return cross(v);
+  }
+}
+function squeeze({angle,pick}) {
+  const ox=158, oy=262, radius=Math.min(140,205/Math.tan(angle));
+  const cx=ox+radius*Math.cos(angle), cy=oy-radius*Math.sin(angle);
+  line(ox,oy,318,oy,colors.quiet);
+  line(ox,oy,ox,83,colors.quiet);
+  const area=[Math.sin(angle),angle,Math.tan(angle)].map(value=>value/2);
+  const max=Math.max(1,area[2]);
+  const fills=["#a9cddc","#b8dfca","#f4d2ae"];
+  const highlight=index=>String(index)===pick ? 1 : .55;
+  poly([[ox,oy],[ox+radius,oy],[ox+radius,oy-radius*Math.tan(angle)]],fills[2],colors.orange,{opacity:highlight(2)});
+  path(`M ${ox} ${oy} L ${ox+radius} ${oy} A ${radius} ${radius} 0 0 0 ${cx} ${cy} Z`,{fill:fills[1],stroke:colors.green,opacity:highlight(1)});
+  poly([[ox,oy],[ox+radius,oy],[cx,cy]],fills[0],colors.blue,{opacity:highlight(0)});
+  plot(series(a=>[ox+radius*Math.cos(a),oy-radius*Math.sin(a)],0,pi/2),colors.ink);
+  handle("angle",cx,cy,[-.0025,-.006]);
+  ["内三角形","扇形","外三角形"].forEach((name,i)=>{
+    rect(353,98+i*65,220*area[i]/max,24,fills[i],{opacity:highlight(i)});
+    label(360,91+i*65,name+"  "+f(area[i],3));
+  });
+  center(208,314,`θ = ${f(angle)} rad`);
+  note(`cos θ = ${f(Math.cos(angle),4)}  ≤  sin θ / θ = ${f(Math.sin(angle)/angle,4)}  ≤  1`);
+}
+function tetrahedron({slice,orbit,flatten}) {
+  const a=rad(orbit), factor=1-flatten;
+  const project=([x,y,z])=>[210+108*(x*Math.cos(a)+.68*y*Math.sin(a)),236+40*(-x*Math.sin(a)+.68*y*Math.cos(a))-37*z*factor];
+  const [o,x,y,z]=[[0,0,0],[1,0,0],[0,2,0],[0,0,4]].map(project);
+  poly([o,x,y],"#d9e9e4",colors.green);
+  poly([o,x,z],"#bad9e8",colors.blue,{opacity:.76});
+  poly([o,y,z],"#e2d8f0",colors.lilac,{opacity:.64});
+  poly([x,y,z],"#bee1dd",colors.blue,{opacity:.64});
+  const b=2-2*slice, h=4-4*slice;
+  poly([[slice,0,0],[slice,b,0],[slice,0,h]].map(project),"#e7a75f",colors.orange,{opacity:.76});
+  const strip=project([slice,b/2,0]);
+  handle("slice",strip[0],strip[1],[.006,0]);
+  poly([[410,265],[580,265],[410,123]],"#d9e9e4",colors.green);
+  line(410+170*slice,265,410+170*slice,123+142*slice,colors.orange,{"stroke-width":7});
+  label(403,105,"在 xy 平面上的积分域");
+  label(412,300,`y 上限 = ${f(b)}`);
+  note(`x = ${f(slice)}　截面面积 ½ × ${f(b)} × ${f(h)} = ${f(b*h/2)}`);
+}
+function polar({angle,curve}) {
+  let a;
+  try { a=evaluateExpression(curve,{}); } catch {}
+  const valid=Number.isFinite(a)&&a>=.1&&a<=4;
+  if(!valid) a=2;
+  const origin=[265,191], scale=31;
+  const project=(r,t)=>[origin[0]+scale*r*Math.cos(t),origin[1]-scale*r*Math.sin(t)];
+  const radius=t=>a*(1+Math.cos(t));
+  const bound=a>=1 ? Math.acos(limit(2/a-1,-1,1)) : 0;
+  const end=Math.min(bound,pi/2);
+  const t=rad(angle);
+  line(95,191,598,191,colors.grid);
+  line(265,38,265,335,colors.grid);
+  if (end>0) poly([...series(q=>project(radius(q),q),0,end),...series(q=>project(2,q),end,0)],"#cbe7da",colors.green);
+  plot(series(q=>project(2,q),0,2*pi),colors.blue);
+  plot(series(q=>project(radius(q),q),0,2*pi),colors.lilac);
+  const [x,y]=project(radius(t),t);
+  line(...project(2,t),x,y,colors.orange,{"stroke-width":6});
+  circle(x,y,5,colors.orange);
+  handle("angle",x,y,[-.25,-.4]);
+  label(420,235,"蓝线　r = 2",{fill:colors.blue});
+  label(420,262,"紫线　r = a(1 + cos θ)",{fill:colors.lilac});
+  label(420,291,"绿色　第一象限积分域",{fill:colors.green});
+  note(valid?`θ = ${angle}°　外边界 r = ${f(radius(t))}　积分域 θ 上限 ${f(end*180/pi,1)}°`:"请输入 0.1 至 4 的数值或算式，例如 3/2。");
+}
+function pressure({strips,sample,width}) {
+  const n=strips,x=sample/12,top=70,bottom=319,height=bottom-top;
+  const half=t=>(48+width*58)*(1-.32*t);
+  const y=t=>top+height*t;
+  const force=t=>62.4*(2+3*t)*2*half(t)/43;
+  const midpoint=Array.from({length:n},(_,k)=>force((k+.5)/n)).reduce((a,b)=>a+b,0)*3/n;
+  const k=Math.min(n-1,Math.floor(x*n));
+  for(let i=0;i<n;i++){
+    const a=i/n,b=(i+1)/n;
+    poly([[205-half(a),y(a)],[205+half(a),y(a)],[205+half(b),y(b)],[205-half(b),y(b)]],
+      i===k?"#f1c792":i%2?"#bbd9e6":"#d9eaf0",colors.paper);
+  }
+  arrow(83,top,83,bottom,colors.blue);
+  label(47,51,"水深");
+  for(const a of [.12,.35,.6,.85]) arrow(205+half(a)+7,y(a),240+half(a)+a*53,y(a),colors.blue);
+  handle("sample",151,y(x),[0,12/height]);
+  line(416,320,595,320,colors.quiet);
+  line(416,320,416,67,colors.quiet);
+  const ymax=force(1)*1.2;
+  for(let i=0;i<n;i++) rect(417+i*171/n,320-232*force((i+.5)/n)/ymax,170/n,232*force((i+.5)/n)/ymax,i===k?"#e6a24f":"#cbe2d8");
+  plot(series(t=>[417+171*t,320-232*force(t)/ymax],0,1),colors.green);
+  label(434,53,"单位深度的力");
+  note(`采样深度 ${f(2+3*x)} ft　${n} 条中点求和 ≈ ${f(midpoint,0)} lbf`);
+}
+function cross({angle,length,swap}) {
+  const a=rad(angle), l=length;
+  const project=([x,y,z])=>[264+100*x+47*y,204+29*x-46*y-54*z];
+  const o=project([0,0,0]), u=project([1.4,0,0]), w=[l*Math.cos(a),l*Math.sin(a),0], v=project(w);
+  const normal=1.4*l*Math.sin(a)*(swap?-1:1), to=project([0,0,normal]), reverse=project([0,0,-normal]);
+  const plane=[[-1.8,-1.5,0],[2.6,-1.5,0],[2.6,1.8,0],[-1.8,1.8,0]].map(project);
+  poly(plane,"#ecf3f1",colors.grid);
+  arrow(...project([-1.6,0,0]),...project([2.5,0,0]),colors.quiet);
+  arrow(...project([0,-1.7,0]),...project([0,2.2,0]),colors.quiet);
+  line(...project([0,0,-2.6]),...project([0,0,2.6]),colors.quiet);
+  poly([o,u,project([w[0]+1.4,w[1],0]),v],"#f3d1a6",colors.orange,{opacity:.72});
+  arrow(...o,...u,colors.blue);
+  arrow(...o,...v,colors.orange);
+  if(Math.abs(normal)>.015){
+    arrow(...o,...to,colors.lilac);
+    line(...o,...reverse,colors.lilac,{"stroke-dasharray":"5 5"});
+  }
+  label(u[0]+12,u[1],"u",{fill:colors.blue});
+  label(v[0]+22,v[1]+4,"v",{fill:colors.orange});
+  if(Math.abs(normal)>.18) label(to[0]+13,to[1],swap?"v × u":"u × v",{fill:colors.lilac});
+  handle("angle",...v,[-.27,-.45]);
+  note(`θ = ${angle}°　面积 |${swap?"v × u":"u × v"}| = ${f(Math.abs(normal))}　z 分量 ${f(normal)}`);
+}
+
+const colors = { ink: "#1f3a49", quiet: "#526f79", grid: "#bfd1d4", blue: "#226a96", orange: "#b45724", green: "#307b63", lilac: "#7657a1", paper: "#f8fbfa" };
+const svg = document.querySelector("svg");
+const panel = document.getElementById("controls");
+const result = document.getElementById("result");
+const namespace = "http://www.w3.org/2000/svg";
+const definitions = Object.fromEntries(spec.controls.map(control => [control.id, control]));
+const initial = Object.fromEntries(spec.controls.map(control => [control.id, control.initial]));
+let pose = { scene: "lab", values: initial, parts: ["model","guide","result"], highlight: [], interactive: Object.keys(initial) };
+let drag;
+let frame;
+let tick = 0;
+const widgets = new Map();
+const handles = new Map();
+const shownHandles = new Set();
+const groups = {};
+const limit = (x, a, b) => Math.min(b, Math.max(a, x));
+const f = (x, places = 2) => Number(x).toFixed(places);
+const pi = Math.PI;
+const points = items => items.map(point => point.join(",")).join(" ");
+const line = (x1, y1, x2, y2, color = colors.ink, options = {}) => shape("line", { x1, y1, x2, y2, stroke: color, "stroke-width": 2, ...options });
+const path = (d, attrs = {}) => shape("path", { d, fill: "none", stroke: colors.ink, "stroke-width": 2.5, ...attrs });
+const poly = (coords, fill, stroke = colors.ink, options = {}) => shape("polygon", { points: points(coords), fill, stroke, "stroke-width": 2, ...options });
+const circle = (cx, cy, r, fill, options = {}) => shape("circle", { cx, cy, r, fill, ...options });
+const rect = (x, y, width, height, fill, options = {}) => shape("rect", { x, y, width: Math.max(0,width), height: Math.max(0,height), fill, rx: 3, ...options });
+const label = (x, y, text, options = {}) => shape("text", { x, y, fill: colors.ink, "font-size": 18, ...options }, text, groups.guide);
+const center = (x, y, text, options = {}) => label(x, y, text, { "text-anchor": "middle", ...options });
+const soft = (x, y, text) => label(x, y, text, { fill: colors.quiet });
+const arrow = (x1, y1, x2, y2, color = colors.ink) => {
+  line(x1, y1, x2, y2, color, { "stroke-width": 3 });
+  const angle = Math.atan2(y2-y1,x2-x1);
+  poly([[x2,y2],[x2-10*Math.cos(angle-.43),y2-10*Math.sin(angle-.43)],[x2-10*Math.cos(angle+.43),y2-10*Math.sin(angle+.43)]], color, color);
+};
+function shape(kind, attrs, text, parent = groups.model) {
+  const item = document.createElementNS(namespace, kind);
+  for (const [key,value] of Object.entries(attrs)) item.setAttribute(key,value);
+  if (text !== undefined) item.textContent = text;
+  parent.append(item);
+  return item;
+}
+function series(fn, start, end, n = 80) {
+  return Array.from({length:n+1},(_,i)=>fn(start+(end-start)*i/n));
+}
+function plot(coords, color = colors.blue, options = {}) {
+  shape("polyline",{points:points(coords),fill:"none",stroke:color,"stroke-width":3,...options});
+}
+function note(text) {
+  if (result.textContent !== text) result.textContent = text;
+}
+function nudge(control, value, delta) {
+  if (control.type === "range") return rounded(control, value + delta * control.step);
+  if (control.type === "select") {
+    const index = control.options.findIndex(item => item.value === value);
+    return control.options[(index + delta + control.options.length) % control.options.length].value;
+  }
+  return !value;
+}
+function rounded(control,value) {
+  return Number(limit(control.min + Math.round((value-control.min)/control.step)*control.step,control.min,control.max).toFixed(8));
+}
+function commit(id,value,epoch=pose.epoch) {
+  if (!pose.interactive.includes(id) || epoch !== pose.epoch || pose.values[id] === value) return;
+  pose = { ...pose, values: { ...pose.values, [id]:value } };
+  draw();
+  if (epoch !== undefined) parent.postMessage({type:"lesson-figure-control",epoch,control:id,value},"*");
+}
+function handle(id,x,y,by,linked) {
+  if (definitions[id].gesture?.type !== "drag" || !pose.interactive.includes(id)) return;
+  const node=handles.get(id)?.node ?? shape("circle",{r:15,stroke:colors.blue,"stroke-width":2.5,fill:colors.paper,
+    tabindex:0,role:"slider","aria-label":definitions[id].label,
+    "aria-valuemin":definitions[id].min,"aria-valuemax":definitions[id].max,"data-lesson-control":id, cursor:"grab"},undefined,groups.handles);
+  node.setAttribute("cx",x);
+  node.setAttribute("cy",y);
+  node.setAttribute("aria-valuenow",pose.values[id]);
+  handles.set(id,{node,by,linked});
+  shownHandles.add(id);
+}
+function svgPoint(event) {
+  return new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+}
+svg.addEventListener("pointerdown", event => {
+  const id = event.target.dataset.lessonControl;
+  const handle = handles.get(id);
+  if (event.button !== 0 || drag || !handle) return;
+  drag = { id, pointer:event.pointerId, start:svgPoint(event), value:pose.values[id], epoch:pose.epoch, by:handle.by };
+  if (handle.linked && pose.interactive.includes(handle.linked.id)) {
+    drag.linked={ ...handle.linked, value:pose.values[handle.linked.id] };
+  }
+  svg.setPointerCapture(event.pointerId);
+});
+function preview(event) {
+  const p=svgPoint(event);
+  const position=({id,value,by})=>[id,rounded(definitions[id],value+(p.x-drag.start.x)*by[0]+(p.y-drag.start.y)*by[1])];
+  return Object.fromEntries([drag,...(drag.linked?[drag.linked]:[])].map(position));
+}
+svg.addEventListener("pointermove", event => {
+  if (event.pointerId === drag?.pointer && pose.epoch === drag.epoch) draw({ ...pose.values,...preview(event) });
+});
+svg.addEventListener("pointerup", event => {
+  if (event.pointerId !== drag?.pointer) return;
+  const {epoch}=drag;
+  const values=preview(event);
+  drag=undefined;
+  for (const [id,value] of Object.entries(values)) commit(id,value,epoch);
+  draw();
+});
+svg.addEventListener("lostpointercapture", event => {
+  if (event.pointerId === drag?.pointer) { drag=undefined; draw(); }
+});
+svg.addEventListener("keydown", event => {
+  const id=event.target.dataset.lessonControl;
+  const change={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[event.key];
+  if (!handles.has(id) || change === undefined) return;
+  event.preventDefault();
+  commit(id,nudge(definitions[id],pose.values[id],change));
+});
+for (const control of spec.controls) {
+  if (control.gesture.type === "drag") continue;
+  const row=document.createElement("label");
+  row.append(control.label);
+  const tag=control.type === "select" ? "select" : control.editor ? "textarea" : "input";
+  const input=document.createElement(tag);
+  const widgetsOut=document.createElement("output");
+  input.dataset.lessonControl=control.id;
+  input.setAttribute("aria-label",control.label);
+  if (control.type === "range") {
+    input.type="range";
+    for (const key of ["min","max","step"]) input[key]=control[key];
+  } else if (control.type === "select") {
+    for (const item of control.options) input.add(new Option(item.label,item.value));
+  } else if (control.type === "toggle") {
+    input.type="checkbox";
+  } else if (tag === "input") input.type="text";
+  else { input.rows=2; input.spellcheck=false; }
+  if (control.type === "text") input.maxLength=control.maxLength ?? 200;
+  input.addEventListener("input",()=>commit(control.id,
+    control.type === "toggle" ? input.checked : control.type === "range" ? Number(input.value) : input.value));
+  row.append(input,widgetsOut);
+  panel.append(row);
+  widgets.set(control.id,{input,widgetsOut});
+}
+function draw(values=pose.values) {
+  shownHandles.clear();
+  const opacity = id => pose.highlight.length && !pose.highlight.includes(id) ? .38 : 1;
+  for (const id of ["model","guide"]) {
+    groups[id] ??= shape("g", { "data-part":id },undefined,svg);
+    groups[id].replaceChildren();
+    groups[id].setAttribute("opacity",opacity(id));
+    groups[id].setAttribute("display",pose.parts.includes(id)?"inline":"none");
+  }
+  groups.handles ??= shape("g",{},undefined,svg);
+  result.style.opacity=opacity("result");
+  result.classList.toggle("focused",pose.highlight.includes("result"));
+  result.hidden=!pose.parts.includes("result");
+  for (const control of spec.controls) {
+    const widget=widgets.get(control.id);
+    if (!widget) continue;
+    const value=pose.values[control.id];
+    const {input,widgetsOut}=widget;
+    if (control.type === "toggle") input.checked=value;
+    else if (input.value !== String(value)) input.value=value;
+    input.disabled=!pose.interactive.includes(control.id);
+    widgetsOut.textContent=control.type === "range" ? value + (control.unit ?? "") : "";
+  }
+  render(values,pose.scene);
+  for(const [id,{node}] of handles){
+    if(!shownHandles.has(id)){node.remove();handles.delete(id);}
+  }
+}
+addEventListener("message", ({source,data}) => {
+  if (source !== parent || data?.type !== "lesson-figure-state") return;
+  if (pose.epoch !== data.epoch) drag=undefined;
+  pose=data;
+  if (frame) cancelAnimationFrame(frame);
+  draw();
+  if (animate && pose.scene === "lab" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let last=0;
+    const step=now=>{
+      if (now-last>=65) { tick=now/1000; if (!drag) draw(); last=now; }
+      frame=requestAnimationFrame(step);
+    };
+    frame=requestAnimationFrame(step);
+  }
+});
+draw();
+</script></html>

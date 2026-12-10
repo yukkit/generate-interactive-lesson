@@ -1,0 +1,120 @@
+{
+  "tutor": {
+    "brief": "内外两根导体是同轴的。它们的径向间隔和共同长度都会改变可存储的电荷。\n忽略边缘效应，C=2πεL/ln(R/r)。增大内半径或长度，电容都增大，固定电压下 Q=CV 随之增大。",
+    "fallback": "先判断 R/r 变大还是变小，再看分母。"
+  },
+  "figures": {
+    "diagram": {
+      "kind": "html",
+      "file": "figure.html",
+      "title": "同轴电容器的几何和电荷",
+      "controls": [
+        "radius",
+        "length"
+      ],
+      "scenes": {
+        "overview": [
+          "model",
+          "guide",
+          "result"
+        ],
+        "lab": [
+          "model",
+          "guide",
+          "result"
+        ]
+      }
+    }
+  },
+  "beats": {
+    "observe": {
+      "title": "先观察",
+      "text": "内外两根导体是同轴的。它们的径向间隔和共同长度都会改变可存储的电荷。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "radius": 0.4,
+          "length": 1
+        },
+        "highlight": [
+          "model"
+        ]
+      }
+    },
+    "lab": {
+      "title": "操作模型",
+      "text": "拖动内圆导体的边界，再单独拉长电容器。固定电压时，比较哪种几何变化会使电荷增加。",
+      "controls": [
+        {
+          "id": "radius",
+          "label": "内半径 r",
+          "type": "range",
+          "min": 0.2,
+          "max": 0.85,
+          "step": 0.05,
+          "initial": 0.4,
+          "unit": " m",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0.055,
+              0
+            ]
+          }
+        },
+        {
+          "id": "length",
+          "label": "长度 L",
+          "type": "range",
+          "min": 0.5,
+          "max": 1.8,
+          "step": 0.1,
+          "initial": 1,
+          "unit": " m",
+          "gesture": {
+            "type": "press",
+            "key": "ArrowRight"
+          }
+        }
+      ],
+      "figure": {
+        "id": "diagram",
+        "scene": "lab"
+      }
+    },
+    "checkpoint": {
+      "title": "检验你的判断",
+      "text": "外半径和长度不变，增大内半径会怎样？",
+      "choices": [
+        {
+          "label": "电容上升",
+          "correct": true,
+          "feedback": "ln(R/r) 变小，同电压下可储存更多电荷。"
+        },
+        {
+          "label": "电容下降",
+          "correct": false,
+          "feedback": "先判断 R/r 变大还是变小，再看分母。"
+        }
+      ]
+    },
+    "hint": {
+      "title": "换个角度想",
+      "text": "回想刚才哪些量被固定、哪些量随操作变化。把反馈中的关系应用到这道题。",
+      "hint": "先判断 R/r 变大还是变小，再看分母。"
+    },
+    "recap": {
+      "title": "把关系带走",
+      "text": "忽略边缘效应，C=2πεL/ln(R/r)。增大内半径或长度，电容都增大，固定电压下 Q=CV 随之增大。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "radius": 0.4,
+          "length": 1
+        }
+      }
+    }
+  }
+}

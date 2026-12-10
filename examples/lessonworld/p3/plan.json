@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "public-p3",
+  "title": "在圆与心形线之间设置极坐标积分",
+  "summary": "从原点射出一条线。它先穿过 r = 2 的圆，再碰到 r = 2(1+cos θ) 的心形线。",
+  "language": "zh-Hans",
+  "start": "observe",
+  "objectives": [
+    {
+      "id": "concept",
+      "text": "a=2 时，角度从 0 到 π/2，半径从 2 到 2(1+cos θ)。积分 sin θ 时应乘面积元 r dr dθ。"
+    }
+  ],
+  "sourceUnitIds": [
+    "source-p3"
+  ],
+  "acts": [
+    {
+      "id": "lesson",
+      "objectiveIds": [
+        "concept"
+      ],
+      "sourceUnitIds": [
+        "source-p3"
+      ],
+      "beats": [
+        {
+          "id": "observe",
+          "type": "explain",
+          "next": "lab",
+          "intent": "形成观察预期"
+        },
+        {
+          "id": "lab",
+          "type": "explore",
+          "next": "checkpoint",
+          "intent": "操作模型并用读数比较"
+        },
+        {
+          "id": "checkpoint",
+          "type": "mcq",
+          "next": "recap",
+          "onWrong": "hint",
+          "grants": [
+            "concept"
+          ],
+          "intent": "检验关键推论"
+        },
+        {
+          "id": "hint",
+          "type": "explain",
+          "next": "checkpoint",
+          "intent": "针对错误给出观察线索"
+        },
+        {
+          "id": "recap",
+          "type": "end",
+          "intent": "概括可迁移的关系"
+        }
+      ]
+    }
+  ]
+}

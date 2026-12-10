@@ -1,65 +1,84 @@
-# Structured generation and browser verification
+# Local authoring tools and browser verification
 
 Use Node.js 24, then install the locked dependencies with `npm ci` and the headless browser with `npx playwright install chromium`. Set `LESSON_CHROMIUM` to an existing Chromium executable if appropriate.
 
+The current Agent reads the source and writes the plan, lesson text, exercises, and figures using the [authoring contract](authoring.md). Embed original diagrams as local image figures when students need to inspect the source. Set the lesson's BCP 47 language tag and keep learner-facing text, feedback, and figure labels in the same language. The player provides English, Simplified Chinese, and Traditional Chinese labels. For other languages, supply the localized labels in the content.
+
 ```sh
+node scripts/build.mjs plan plan.json
 node scripts/browser.mjs plan.json content.json storyboard/
-node scripts/generate.mjs request.json new-output-directory --adapter /path/to/authorized-adapter.mjs
+node scripts/build.mjs build plan.json content.json lesson.html
 ```
 
-The browser verifier writes findings grouped by mechanics, pedagogy, cohesion and visual progression, plus an event trace to an ending. It visits every visible beat on desktop and phone widths, checks individual controls and combined goal states, looks for missing drawings and clipped or overlapping labels, and checks audio cue durations, and can save a storyboard for each beat and cue. Errors fail verification. Warnings identify reviewable instructional or visual choices. The original plan/build commands remain available for drafting and static validation.
+The browser verifier visits every visible beat at desktop and phone widths. It exercises declared gestures, checks visible readings against planned expectations, validates learner routes, and writes findings and a replay to standard output. Pass a storyboard directory to keep the rendered frames. Inspect the frames and source for teaching accuracy, fix the affected beat or figure, and re-run verification before publishing.
 
-## Request and stages
+For independently authored chapters, use the [long-course workflow](long-course.md) to check source coverage, track reviewed revisions, and build the complete offline course.
 
-```json
-{
-  "language": "zh-Hant",
-  "objective": "讓中學生用力矩解釋槓桿平衡",
-  "audience": "初中",
-  "source": [{"id":"balance","text":"平衡時支點兩邊的力矩大小相同。"}],
-  "images": ["lever.png"]
-}
+## Edit a lesson in the browser
+
+```sh
+node scripts/edit.mjs /path/to/lesson-package /path/to/new-revision
 ```
 
-Images are optional local PNG, JPEG, or WebP files in the request directory. Number any source sections the lesson is expected to cover with stable lowercase ids. The planner assigns each one to an act. Figure blueprints include a `probes` map keyed by scene, with representative values for each control. The pipeline renders the scene and layer probes before sending the accepted figure contract to act writers. Optional `approvedPlan` skips planning when the teacher has already confirmed a `plan.json` that covers those units. The same plan/content contract applies when a single Codex session writes the lesson manually.
+Open the printed loopback URL. Pick a step to preview it and edit its wording, feedback, or accepted short answers. When you make a choice with its own remediation route correct, that route moves to the former correct choice. Update a figure caption or replace a packaged image or HTML figure. Replacing a shared figure affects every step that uses it. Replacement HTML uses the same figure state and control contract.
 
-Model scheduling and repair are explicit. Planning is followed by a figure blueprint, self-contained figure generation and up to three parallel act writers. Assembly checks ownership and renders the course. A figure critic sees source and rendered frames and may route a repair to the blueprint or figure implementation. Act errors go to the owning writer. The editor makes prose patches; the reviewer may additionally revise figure code, poses, and cues. A failed revision leaves the last verified lesson available. The published directory includes the HTML, editable inputs, storyboard, replay path and validation trace.
-
-For advanced figures, a blueprint declares scenes, layers, named parts and controls. The `2d` and `3d` modes use a fixed HTML scaffold and a `render(state, api)` function. The 3D scaffold provides perspective projection for authored geometry. Declarative SVG uses the same figure state. The scaffold also provides `api.evaluate(expression, variables)` for numeric learner formulas. It supports basic arithmetic and common functions without running the supplied text as JavaScript. Use explicit multiplication, for example `2*x+1`. Nothing inside an independent figure changes the course state directly. The standard learner controls belong to the player.
-
-## Language and provider
-
-Set the lesson language as a BCP 47 tag. Every generation, review, correction and optional narration call receives that tag. Text from the source can be translated into the requested lesson language while preserving meaning and notation. The teacher's conversation may use a different language. English, Simplified Chinese and Traditional Chinese have bundled player labels. For other languages the tutor stage returns the complete translated `labels` map.
-
-An adapter is a trusted local module with default export `{ generate, narrate? }`. `generate({ stage, language, instructions, context, images, previous, failures })` returns the requested JSON object. Images carry a name, MIME type and base64 data. The authoring contract and the stage-specific response shape are supplied in each request. Tests use an in-process adapter with no model calls. For an authorized OpenAI-compatible Chat Completions provider, use `scripts/providers/openai-compatible.mjs` and specify `LESSON_CHAT_URL`, `LESSON_CHAT_MODEL`, and any applicable `LESSON_CHAT_KEY` in the provider environment.
-
-To synthesize narration, opt in with `"narration": true` and supply a narrator. Its `narrate({ language, text, beat, cues })` returns `{ data: Uint8Array, extension, cues? }`. Extensions are mp3, wav, ogg or m4a. Return timed cues where appropriate. The stock chat adapter only handles authoring and review. A manually authored lesson can bundle locally provided audio.
+Choose **Verify and save copy** to run the browser checks and export a new directory with `lesson.html`, editable sources, a storyboard, and the verification report. The source package remains available. A failed check keeps the draft in the current browser tab so it can be corrected. Use the new package as the source for another revision. Stop the editor with Ctrl+C when finished.
 
 ## Platform runtime tutor
 
-The standalone player uses offline help. During platform packaging, call `compileLesson(plan, content, { root, tutorOrigin })` with the exact origin of the teacher/student platform. The lesson must be embedded in that platform. The host uses the current learner's normal identity, authorization and session to implement its tutor callback. Keep model keys and tutor permissions at the platform boundary.
+Use the same compiled lesson for different agents. When packaging an embedded lesson, pass the hosting platform origin as `tutorOrigin` to `compileLesson(plan, content, { root, tutorOrigin })`. The host owns agent selection and credentials.
 
 ```js
-import { attachLessonTutor } from "./scripts/tutor-host.mjs";
+import { attachLessonTutor, createHttpTutorAgent } from "./scripts/tutor-host.mjs";
 
 const detach = attachLessonTutor(iframe, {
   origin: lessonFrameOrigin,
   lessonId: trustedPlan.id,
   language: trustedPlan.language,
   brief: trustedContent.tutor.brief,
-  ask: ({ lessonId, language, brief, question, observation, refused, signal }) =>
-    platformTutor({ lessonId, language, brief, question, observation, refused, signal }),
+  ask: createHttpTutorAgent("/api/lesson-tutor"),
 });
 ```
 
-Use the actual frame origin, or the string `"null"` for an opaque sandbox. The helper validates the frame window and origin and cancels a pending request when the frame reloads or detaches. The platform treats learner-provided observation as context and takes course facts and answer policy from trusted materials. The callback returns a localized `{ text, commands? }`.
+Use the lesson frame's actual origin, or `"null"` for an opaque sandbox. For a local or SDK agent, supply an async `ask(request)` callback instead of the HTTP helper. Call `detach()` when leaving the lesson.
+
+### Agent request and response
+
+The HTTP helper sends one JSON POST per learner question. It passes the cancellation signal to `fetch`. The callback receives the same payload and an `AbortSignal`.
+
+| Field | Value |
+| --- | --- |
+| `protocol`, `requestId` | `lesson-tutor/1` and a request identifier |
+| `lessonId`, `language`, `brief` | Trusted lesson metadata and its teaching brief |
+| `question` | The learner's question |
+| `observation` | Current beat, control definitions and values, learner answer, skills, misconceptions, visible parts, visited beats and navigable beat summaries |
+| `refused` | Index, command type and reason for the last rejected turn |
+| `commands`, `responseSchema` | The command fields and a JSON Schema for structured output |
+
+Return `{text, commands?}`. For an agent that only responds in prose, return `{text}`. The platform can select an agent by lesson, request or student session. Use authenticated platform context to load the teaching brief and identify the learner. Treat the question and observation as data when constructing the agent request.
 
 | Command | Fields | Engine action |
 | --- | --- | --- |
-| `set-control` | `control, value` | Set a control in the current beat if the value is admissible. |
-| `focus` | `parts` | Highlight named parts visible in the current figure. |
-| `annotate` | `parts, text` | Highlight named visible parts and present localized explanatory text. |
-| `revisit` | `beat` | Restore a previously visited beat from the current session. |
-| `explain` | `title, text` | Show a temporary explanation without changing the course topology. |
+| `speak` | `text` | Add a line to the tutor response. |
+| `explain` | `title, text` | Present a brief explanation alongside the lesson. |
+| `focus` | `parts` | Highlight visible named figure parts. An empty list clears focus. |
+| `annotate` | `parts, text` | Highlight the parts and add a tutor note. |
+| `set-control` | `control, value` | Apply a valid input value and re-evaluate the goal. |
+| `revisit` | `beat` | Restore a previously visited beat snapshot. |
+| `jump` | `beat` | Navigate to an existing visible beat with current learner skills. |
+| `add-beat` | `after, id, title, text` | Insert a supplemental explanation on a beat's forward route. |
+| `patch-beat` | `beat, patch` | Update title, text or hint in this session. |
+| `set-next` | `beat, next` | Change a forward route after checking endings and remediation. |
+| `noop` | | Leave the lesson unchanged. |
 
-The engine rejects invalid commands and reports reasons in the next observation. A pending response becomes stale if the learner navigates away. This protocol requires the platform's actual tutor implementation to respond to questions.
+Each turn applies its commands in order to a draft session. The player commits the whole batch after validation and saves accepted commands with the replay events. Invalid actions leave the prior state intact. Editing checks routes before publication to this learner's session. Starting over restores the authored course. Learner navigation and control changes cancel pending requests, and unmatched responses are ignored.
+
+`speak` supplies text for the tutor transcript. A host that offers streaming output or tutor speech can handle presentation around its agent callback. The offline lesson provides authored study help and local narration where included.
+
+### Narration and captions
+
+Attach local WAV, MP3, OGG, or M4A narration through each beat's `audio` field. Caption entries use `{start, end, text}` in seconds and must be ordered without overlap. Supply short phrases or individual words. The player uses audio time for captions and figure cues, and offers a caption toggle and playback rate.
+
+## Public reference gallery and evaluation
+
+See [the LessonWorld reconstruction](lessonworld.md) for the gallery, observation boundaries, and comparison and evaluation commands.

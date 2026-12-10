@@ -1,0 +1,132 @@
+{
+  "tutor": {
+    "brief": "一面空墙接收来自景物各处的光。挡板上的小孔限制传播方向，墙面才出现可分辨的图像。\n小孔附近的直线传播把位置映射为倒像。孔径变大时，同一物点在屏上的几何模糊范围增大。",
+    "fallback": "沿顶部发出的光线画一条通过孔的直线，再延长到屏上。"
+  },
+  "figures": {
+    "diagram": {
+      "kind": "html",
+      "file": "figure.html",
+      "title": "小孔怎样把景物投成倒像",
+      "controls": [
+        "aperture",
+        "position",
+        "barrier"
+      ],
+      "scenes": {
+        "overview": [
+          "model",
+          "guide",
+          "result"
+        ],
+        "lab": [
+          "model",
+          "guide",
+          "result"
+        ]
+      }
+    }
+  },
+  "beats": {
+    "observe": {
+      "title": "先观察",
+      "text": "一面空墙接收来自景物各处的光。挡板上的小孔限制传播方向，墙面才出现可分辨的图像。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "aperture": 0.65,
+          "position": 0,
+          "barrier": true
+        },
+        "highlight": [
+          "model"
+        ]
+      }
+    },
+    "lab": {
+      "title": "操作模型",
+      "text": "先切换挡板状态，再把孔径缩小。拖动挡板上的孔，跟踪来自景物顶端和底端的两组光线。",
+      "controls": [
+        {
+          "id": "aperture",
+          "label": "孔径",
+          "type": "range",
+          "min": 0.05,
+          "max": 1,
+          "step": 0.05,
+          "initial": 0.65,
+          "unit": " cm",
+          "gesture": {
+            "type": "press",
+            "key": "ArrowRight"
+          }
+        },
+        {
+          "id": "position",
+          "label": "小孔上下移动",
+          "type": "range",
+          "min": -1,
+          "max": 1,
+          "step": 0.1,
+          "initial": 0,
+          "unit": "",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0,
+              0.11
+            ]
+          }
+        },
+        {
+          "id": "barrier",
+          "label": "安装挡板",
+          "type": "toggle",
+          "initial": true,
+          "gesture": {
+            "type": "click"
+          }
+        }
+      ],
+      "figure": {
+        "id": "diagram",
+        "scene": "lab"
+      }
+    },
+    "checkpoint": {
+      "title": "检验你的判断",
+      "text": "景物顶部的光经过小孔后落到屏的哪个位置？",
+      "choices": [
+        {
+          "label": "图像的上方",
+          "correct": false,
+          "feedback": "沿顶部发出的光线画一条通过孔的直线，再延长到屏上。"
+        },
+        {
+          "label": "图像的下方",
+          "correct": true,
+          "feedback": "光线经过同一个孔后交叉，顶部对应屏的下部。"
+        }
+      ]
+    },
+    "hint": {
+      "title": "换个角度想",
+      "text": "回想刚才哪些量被固定、哪些量随操作变化。把反馈中的关系应用到这道题。",
+      "hint": "沿顶部发出的光线画一条通过孔的直线，再延长到屏上。"
+    },
+    "recap": {
+      "title": "把关系带走",
+      "text": "小孔附近的直线传播把位置映射为倒像。孔径变大时，同一物点在屏上的几何模糊范围增大。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "aperture": 0.65,
+          "position": 0,
+          "barrier": true
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,124 @@
+{
+  "tutor": {
+    "brief": "薄物镜的焦距为 +120 mm，薄目镜的焦距为 −45 mm。平行入射时，物镜把光线转向其后焦点。目镜应该位于该焦点之前 45 mm，即两镜相距 75 mm，才能消除会聚倾角。角放大率为 −f物/f目 = +2.67，正号代表正立。图中的纵向尺度经过放大，角度读数按近轴模型计算。",
+    "fallback": "看最上面与最下面两条黄色光线，试着移动右侧的目镜。平行时它们既不张开也不汇拢，角度读数接近零。"
+  },
+  "figures": {
+    "model": {
+      "kind": "html",
+      "file": "optics.html",
+      "title": "近轴光线经过凸物镜和凹目镜后沿不同方向出射。",
+      "controls": [
+        "separation"
+      ],
+      "scenes": {
+        "rays": [
+          "objective",
+          "eyepiece"
+        ]
+      }
+    }
+  },
+  "beats": {
+    "focus": {
+      "title": "移动右侧的目镜，让光束平行出射",
+      "text": "抓住右边的凹透镜，沿导轨左右移动。观察三条黄线在穿过目镜后是张开还是汇拢。将光线调到几乎平行。",
+      "hint": "向右移动目镜，留意出射角何时接近 0°。也可以用键盘左右方向键微调。",
+      "figure": {
+        "id": "model",
+        "scene": "rays",
+        "highlight": [
+          "eyepiece"
+        ]
+      },
+      "controls": [
+        {
+          "id": "separation",
+          "type": "range",
+          "min": 45,
+          "max": 110,
+          "step": 1,
+          "initial": 55,
+          "label": "镜间距",
+          "unit": "mm",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0.11,
+              0
+            ]
+          }
+        }
+      ],
+      "goalGestures": [
+        {
+          "control": "separation",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0.096,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    "interpret": {
+      "title": "两片镜头的焦点在同一个位置",
+      "text": "左侧物镜本来会让光线在 120 mm 外会聚。右侧凹目镜在离会聚点 45 mm 的地方抵消这一会聚趋势，于是镜间距是 75 mm。",
+      "figure": {
+        "id": "model",
+        "scene": "rays",
+        "values": {
+          "separation": 75
+        },
+        "highlight": [
+          "objective",
+          "eyepiece"
+        ]
+      }
+    },
+    "predict": {
+      "title": "看起来会放大几倍？",
+      "text": "物镜焦距为 120 mm，凹目镜焦距的绝对值为 45 mm。用两者相除，求看到远处物体的角放大倍数。",
+      "response": {
+        "label": "角放大倍数",
+        "between": [
+          2.65,
+          2.69
+        ],
+        "samples": [
+          "2.67",
+          "0.375"
+        ],
+        "correctFeedback": "放大约 2.67 倍。对于小角度，原来看来约 1° 的物体经这台望远镜看约为 2.67°。",
+        "wrongFeedback": "把较长的物镜焦距放在分子，再除以目镜焦距的绝对值。"
+      }
+    },
+    "compare": {
+      "title": "差值用来调焦，比值用来看放大",
+      "text": "120 减去 45 得到放置目镜的间距。角放大倍数用的是 120 除以 45，两种计算回答不同的问题。",
+      "figure": {
+        "id": "model",
+        "scene": "rays",
+        "values": {
+          "separation": 75
+        }
+      }
+    },
+    "finish": {
+      "title": "三条光线重新平行，物体看起来更大了",
+      "text": "两镜相距 75 mm 时，远处物体来的平行光经过望远镜后重新平行。角放大率约为 +2.67，看到的是正立像。",
+      "figure": {
+        "id": "model",
+        "scene": "rays",
+        "values": {
+          "separation": 75
+        },
+        "highlight": [
+          "eyepiece"
+        ]
+      }
+    }
+  }
+}

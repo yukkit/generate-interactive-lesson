@@ -1,3 +1,6 @@
+import { TUTOR_COMMANDS, TUTOR_PROTOCOL, TUTOR_RESPONSE_SCHEMA } from "./tutor-protocol.mjs";
+export { createHttpTutorAgent, TUTOR_COMMANDS, TUTOR_PROTOCOL, TUTOR_RESPONSE_SCHEMA } from "./tutor-protocol.mjs";
+
 export function attachLessonTutor(frame, { origin, lessonId, language, brief, ask }) {
   if (typeof ask !== "function" || (origin !== "null" && new URL(origin).origin !== origin)) {
     throw new Error("Provide a trusted lesson frame origin and a platform tutor callback");
@@ -16,14 +19,17 @@ export function attachLessonTutor(frame, { origin, lessonId, language, brief, as
         typeof event.data.id !== "string" || event.data.id.length > 80) return;
     const request = event.data;
     if (request.type === "lesson-tutor-cancel" && pending?.id === request.id) stop();
-    if (request.type !== "lesson-tutor-request" || pending || typeof request.question !== "string" || !request.question.trim() ||
+    if (request.type !== "lesson-tutor-request" || (request.protocol !== undefined && request.protocol !== TUTOR_PROTOCOL) ||
+        pending || typeof request.question !== "string" || !request.question.trim() ||
         request.question.length > 1000 || !request.observation || !Array.isArray(request.refused)) return;
     const source = event.source;
     const controller = new AbortController();
     pending = { id: request.id, controller };
     try {
       const result = await ask({
-        lessonId, language: expectedLanguage, brief, question: request.question,
+        protocol: TUTOR_PROTOCOL, requestId: request.id, lessonId, language: expectedLanguage, brief,
+        commands: structuredClone(TUTOR_COMMANDS), responseSchema: structuredClone(TUTOR_RESPONSE_SCHEMA),
+        question: request.question,
         observation: request.observation, refused: request.refused, signal: controller.signal,
       });
       if (!controller.signal.aborted && pending?.controller === controller) {

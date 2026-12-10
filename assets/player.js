@@ -14,11 +14,16 @@
   let events = [];
   let session = startSession(lesson);
   let state = session.current;
+  let beats = lesson.beats;
   let activeFigure;
   let paintFigure;
-  let tutorHighlight;
+  let figureEpoch = 0;
+  let refreshGate;
   let visibleFigure;
   let cancelTutor = () => {};
+  let showCaptions = true;
+  let playbackRate = 1;
+  const controlWidgets = new Map();
 
   try {
     const saved = lesson.audit ? null : JSON.parse(localStorage.getItem(storageKey) ?? "null");
@@ -28,6 +33,7 @@
         events = saved;
         session = restored;
         state = restored.current;
+        beats = activeCourse(lesson, restored).beats;
       }
     }
   } catch {}
@@ -35,18 +41,23 @@
   function dispatch(event, renderPage = true) {
     const next = transition(lesson, session, event);
     if (!next) return false;
+    const changesBeat = !["control", "answer"].includes(event.type);
+    commit(event, next, changesBeat);
+    if (renderPage) render(changesBeat);
+    return true;
+  }
+
+  function commit(event, next, changesBeat) {
     if (event.type === "restart") events = [];
     else events.push(event);
-    const changesBeat = !["control", "answer"].includes(event.type);
     cancelTutor();
-    if (changesBeat) tutorHighlight = undefined;
+    if (changesBeat) figureEpoch++;
     session = next;
     state = next.current;
+    beats = activeCourse(lesson, session).beats;
     if (!lesson.audit) {
       try { localStorage.setItem(storageKey, JSON.stringify(events)); } catch {}
     }
-    if (renderPage) render(changesBeat);
-    return true;
   }
 
   function element(tag, text, className) {
@@ -106,10 +117,27 @@
     });
     stage.append(frame);
     return pose => {
-      current = { type: "lesson-figure-state", ...pose };
+      const interactive = beats[state.id].controls?.filter(control => control.gesture).map(control => control.id) ?? [];
+      current = { type: "lesson-figure-state", epoch: figureEpoch, interactive, ...pose };
       if (ready) send();
     };
   }
+
+  function updateControl(id, value) {
+    if (!dispatch({ type: "control", control: id, value }, false)) return false;
+    figureFor(beats[state.id].figure, article.querySelector("audio")?.currentTime ?? 0);
+    refreshGate?.();
+    return true;
+  }
+
+  window.addEventListener("message", event => {
+    if (event.origin !== "null" || event.source !== stage.querySelector("iframe")?.contentWindow) return;
+    const input = event.data;
+    if (input?.type !== "lesson-figure-control" || input.epoch !== figureEpoch || typeof input.control !== "string") return;
+    const control = beats[state.id].controls?.find(item => item.gesture && item.id === input.control);
+    if (!control || state.values[control.id] === input.value) return;
+    updateControl(control.id, input.value);
+  });
 
   function figureFor(pose, time = 0) {
     const visible = Boolean(pose);
@@ -134,13 +162,10 @@
     }
     visibleFigure = undefined;
     if (paintFigure) {
-      const cues = (lesson.beats[state.id].cues ?? []).filter(item => item.at <= time);
-      const cue = cues.reduce((result, item) => ({
-        ...result, ...item, layers: { ...result.layers, ...item.layers },
-      }), {});
+      const cue = cueAt(beats[state.id], time);
       const rendered = figurePose(lesson.figures[pose.id], pose, state.values, cue);
       visibleFigure = rendered;
-      if (tutorHighlight) rendered.highlight = tutorHighlight.filter(id => rendered.parts.includes(id));
+      if (session.focus) rendered.highlight = session.focus.filter(id => rendered.parts.includes(id));
       paintFigure(rendered);
     }
   }
@@ -155,13 +180,16 @@
       if (status.textContent !== message) status.textContent = message;
       status.classList.toggle("reached", !next.disabled);
     }
+    refreshGate = updateGate;
     for (const control of beat.controls) {
+      if (control.gesture) continue;
       const row = element("div", undefined, "control");
       const label = element("label", control.label);
       const input = element(control.type === "select" ? "select" : "input");
       const id = `control-${control.id}`;
       label.htmlFor = id;
       input.id = id;
+      let updateLabel;
       if (control.type === "range") {
         const value = element("output");
         value.htmlFor = id;
@@ -172,7 +200,7 @@
         input.step = control.step;
         input.value = state.values[control.id];
         const format = new Intl.NumberFormat(lesson.language, { maximumSignificantDigits: 15, useGrouping: false });
-        const updateLabel = () => {
+        updateLabel = () => {
           value.textContent = `${format.format(input.valueAsNumber)}${control.unit ? " " + control.unit : ""}`;
           input.setAttribute("aria-valuetext", value.textContent);
         };
@@ -200,10 +228,9 @@
       input.addEventListener("input", () => {
         const value = control.type === "range" ? input.valueAsNumber :
           control.type === "toggle" ? input.checked : input.value;
-        dispatch({ type: "control", control: control.id, value }, false);
-        figureFor(beat.figure, article.querySelector("audio")?.currentTime ?? 0);
-        updateGate();
+        updateControl(control.id, value);
       });
+      controlWidgets.set(control.id, { input, updateLabel });
       actions.append(row);
     }
     if (beat.goal) actions.append(status);
@@ -212,43 +239,75 @@
   }
 
   function renderQuestion(beat) {
-    const choices = element("div", undefined, "choices");
+    const reflection = beat.type === "reflect";
     const result = element("div");
-    const buttons = beat.choices.map((choice, index) => {
-      const button = action(choice.label, () => {
-        if (dispatch({ type: "answer", index }, false)) showAnswer()?.focus();
-      }, "choice");
-      choices.append(button);
-      return button;
-    });
-
+    const choices = element("div", undefined, "choices");
+    const buttons = (beat.choices ?? []).map((choice, index) =>
+      action(choice.label, () => submit({ index }), "choice"));
+    let input, send;
     function showAnswer() {
       buttons.forEach((button, index) => {
         button.setAttribute("aria-pressed", String(state.answer === index));
         button.disabled = state.answer !== null;
       });
       if (state.answer === null) return undefined;
-      const choice = beat.choices[state.answer];
-      const feedback = element("p", undefined, choice.correct ? "feedback correct" : "feedback");
+      if (input) {
+        input.value = state.answer;
+        input.readOnly = true;
+        send.disabled = true;
+      }
+      const choice = reflection ? null : answerOutcome(beat, state.answer);
+      const feedback = element("p", undefined, choice?.correct ? "feedback correct" : "feedback");
       feedback.tabIndex = -1;
-      feedback.append(element("strong", choice.correct ? copy.right : copy.wrong), document.createElement("br"), choice.feedback);
-      result.replaceChildren(feedback, action(choice.correct ? copy.next : copy.retry, () => dispatch({ type: "advance" })));
+      if (choice) {
+        feedback.append(element("strong", choice.correct ? copy.right : copy.wrong), document.createElement("br"), choice.feedback);
+      } else {
+        feedback.textContent = beat.reflection.review;
+      }
+      result.replaceChildren(feedback, action(choice && !choice.correct ? copy.retry : copy.next, () => dispatch({ type: "advance" })));
       return feedback;
     }
+    function submit(answer) {
+      if (dispatch({ type: "answer", ...answer }, false)) showAnswer()?.focus();
+    }
 
+    if (beat.type === "free-response" || reflection) {
+      const form = element("form", undefined, "control written-answer");
+      const label = element("label", (beat.response ?? beat.reflection).label);
+      input = element(reflection ? "textarea" : "input");
+      input.id = "written-answer";
+      if (reflection) input.rows = 4;
+      else input.type = "text";
+      input.maxLength = reflection ? REFLECTION_LIMIT : RESPONSE_LIMIT;
+      input.required = true;
+      if (beat.response?.between) input.inputMode = "decimal";
+      label.htmlFor = input.id;
+      send = element("button", copy.submitAnswer ?? copy.next, "primary");
+      send.type = "submit";
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        submit({ value: input.value });
+      });
+      form.append(label, input, send);
+      choices.append(form);
+    } else {
+      choices.append(...buttons);
+    }
     actions.append(choices, result);
     showAnswer();
   }
 
   function render(focus = false) {
-    const beat = lesson.beats[state.id];
+    const beat = beats[state.id];
     article.dataset.beatId = beat.id;
-    const attempt = session.history.findLast(snapshot => snapshot.answer !== null);
-    const remediate = Boolean(attempt && !["mcq", "end"].includes(beat.type) &&
-      !lesson.beats[attempt.id].choices[attempt.answer].correct);
+    article.classList.toggle("wide-visual", beat.layout === "wide" && Boolean(beat.figure));
+    const attempt = session.history.findLast(snapshot => snapshot.answer !== null && isQuestion(beats[snapshot.id]));
+    const remediate = Boolean(attempt && !isQuestion(beat) && beat.type !== "end" &&
+      !answerOutcome(beats[attempt.id], attempt.answer).correct);
     const returning = remediate && beat.type === "explain" && beat.next === attempt.id;
     const phase = get("phase");
-    phase.textContent = copy[remediate ? "remediate" : { explain: "observe", explore: "explore", mcq: "checkpoint", end: "recap" }[beat.type]] ?? "";
+    phase.textContent = copy[remediate ? "remediate" : isQuestion(beat) || beat.type === "reflect" ? "checkpoint" :
+      { explain: "observe", explore: "explore", end: "recap" }[beat.type]] ?? "";
     phase.hidden = !phase.textContent;
     const heading = element("h2", beat.title);
     heading.tabIndex = -1;
@@ -261,24 +320,52 @@
       intro.append(purpose);
     }
     actions.replaceChildren();
+    controlWidgets.clear();
+    refreshGate = undefined;
     figureFor(beat.figure);
     if (beat.audio) {
       const audio = element("audio");
       audio.controls = true;
       audio.preload = "metadata";
       audio.src = beat.audio;
+      audio.playbackRate = playbackRate;
+      const bar = element("div", undefined, "narration-settings");
+      const speed = element("select");
+      speed.setAttribute("aria-label", copy.speed ?? "×");
+      for (const rate of [.75, 1, 1.25, 1.5, 2]) speed.add(new Option(rate + "×", rate));
+      speed.value = playbackRate;
+      speed.addEventListener("change", () => { playbackRate = audio.playbackRate = Number(speed.value); });
+      bar.append(speed);
+      const caption = element("p", undefined, "narration-caption");
+      const toggleCaption = action(copy.captions ?? "CC", () => {
+        showCaptions = !showCaptions;
+        toggleCaption.setAttribute("aria-pressed", String(showCaptions));
+        updateNarration();
+      }, "subtle");
+      function updateNarration() {
+        if (!audio.isConnected) return;
+        const time = audio.currentTime;
+        figureFor(beat.figure, time);
+        const line = beat.captions?.find(item => item.start <= time && time < item.end)?.text ??
+          (beat.captions ? "" : beat.narration ?? "");
+        if (caption.textContent !== line) caption.textContent = line;
+        caption.hidden = !line || !showCaptions;
+      }
+      if (beat.captions || beat.narration) {
+        toggleCaption.setAttribute("aria-pressed", String(showCaptions));
+        bar.append(toggleCaption);
+      }
       for (const event of ["timeupdate", "seeked"]) {
-        audio.addEventListener(event, () => {
-          if (audio.isConnected) figureFor(beat.figure, audio.currentTime);
-        });
+        audio.addEventListener(event, updateNarration);
       }
       if (beat.autoAdvance === "audio") audio.addEventListener("ended", () => {
         if (audio.isConnected) dispatch({ type: "advance" });
       });
-      actions.append(audio);
+      actions.append(audio, bar, caption);
+      updateNarration();
     }
     if (beat.type === "explore") renderExplore(beat);
-    if (beat.type === "mcq") renderQuestion(beat);
+    if (isQuestion(beat) || beat.type === "reflect") renderQuestion(beat);
     if (beat.type === "explain") actions.append(action(returning ? copy.returnToQuestion ?? copy.next : copy.next, () => dispatch({ type: "advance" })));
     if (beat.type === "end") actions.append(action(copy.restart, restart));
     get("restart").hidden = session.history.length === 0 || beat.type === "end";
@@ -293,69 +380,64 @@
   }
 
   function observation() {
+    const beat = beats[state.id];
     return {
       beatId: state.id,
+      title: beat.title,
       values: state.values,
+      controls: (beat.controls ?? []).map(({ gesture, ...control }) => control),
       skills: state.skills,
       misconceptions: state.misconceptions,
       answer: state.answer,
       visibleParts: visibleFigure?.parts ?? [],
       visited: [...new Set(session.history.map(item => item.id))],
+      beats: Object.values(beats).filter(item => item.type !== "branch")
+        .map(({ id, title, type, next }) => ({ id, title, type, next })),
     };
   }
 
-  function applyTutor(command, response) {
-    const beat = lesson.beats[state.id];
-    switch (command?.type) {
-      case "set-control": {
-        const control = beat.controls?.find(item => item.id === command.control);
-        if (!controlAccepts(control, command.value) ||
-            (control.type === "range" && !Number.isFinite(command.value))) return "control-value-unavailable";
-        const input = get("control-" + control.id);
-        if (control.type === "toggle") input.checked = command.value;
-        else input.value = command.value;
-        input.dispatchEvent(new Event("input"));
-        return null;
+  function applyTutor(commands) {
+    if (!commands.length) return {};
+    const at = article.querySelector("audio")?.currentTime ?? 0;
+    const event = { type: "tutor", commands, at };
+    const turn = applyTutorTurn(lesson, session, event);
+    if (!turn.session) return turn;
+    commit(event, turn.session, turn.navigated);
+    if (turn.navigated || turn.edited) {
+      render(turn.navigated);
+    } else {
+      for (const control of beats[state.id].controls ?? []) {
+        const widget = controlWidgets.get(control.id);
+        if (!widget) continue;
+        const { input, updateLabel } = widget;
+        if (control.type === "toggle") input.checked = state.values[control.id];
+        else input.value = state.values[control.id];
+        updateLabel?.();
       }
-      case "revisit":
-        return dispatch({ type: "revisit", beat: command.beat }) ? null : "beat-not-visited";
-      case "focus":
-      case "annotate": {
-        if (!Array.isArray(command.parts) || !command.parts.every(id => observation().visibleParts.includes(id))) return "part-not-visible";
-        if (command.type === "annotate" && (typeof command.text !== "string" || command.text.length > 1000)) return "invalid-annotation";
-        tutorHighlight = command.parts;
-        figureFor(beat.figure, article.querySelector("audio")?.currentTime ?? 0);
-        if (command.type === "annotate") response.append(element("span", " " + command.text));
-        return null;
-      }
-      case "explain": {
-        if (typeof command.title !== "string" || command.title.length > 200 ||
-            typeof command.text !== "string" || command.text.length > 4000) return "invalid-explanation";
-        const extra = element("span", undefined, "tutor-explanation");
-        extra.append(element("strong", command.title), element("span", command.text));
-        response.append(extra);
-        return null;
-      }
-      default: return "unsupported-command";
+      refreshGate?.();
+      figureFor(beats[state.id].figure, at);
     }
+    return turn;
   }
 
   cancelTutor = mountTutor({ lesson, labels: copy, observation, apply: applyTutor });
   if (lesson.audit) {
     window.lessonAudit = {
       enter(id) {
+        figureEpoch++;
         session = { current: enterBeat(lesson, id), history: [] };
         state = session.current;
+        beats = lesson.beats;
         events = [];
         render();
       },
       event: dispatch,
-      cue(at) { figureFor(lesson.beats[state.id].figure, at); },
+      cue(at) { figureFor(beats[state.id].figure, at); },
       pose(overrides) {
-        const pose = lesson.beats[state.id].figure;
+        const pose = beats[state.id].figure;
         figureFor({ ...pose, ...overrides, values: { ...pose.values, ...overrides.values } });
       },
-      snapshot: () => ({ state, events }),
+      snapshot: () => ({ state, events, figureEpoch }),
     };
   }
 

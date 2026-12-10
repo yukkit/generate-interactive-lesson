@@ -1,0 +1,137 @@
+{
+  "tutor": {
+    "brief": "正交投影使用彼此平行的光线。透视投影的投影线汇向视点，远处物体的成像会缩小。\n同姿态物体只在深度方向平移时，正交投影尺寸保持不变；透视投影的尺度取决于到相机的距离。",
+    "fallback": "远小近大是透视投影的特征。"
+  },
+  "figures": {
+    "diagram": {
+      "kind": "html",
+      "file": "figure.html",
+      "title": "三维盒子的正交和透视投影",
+      "controls": [
+        "depth",
+        "spin",
+        "blend"
+      ],
+      "scenes": {
+        "overview": [
+          "model",
+          "guide",
+          "result"
+        ],
+        "lab": [
+          "model",
+          "guide",
+          "result"
+        ]
+      }
+    }
+  },
+  "beats": {
+    "observe": {
+      "title": "先观察",
+      "text": "正交投影使用彼此平行的光线。透视投影的投影线汇向视点，远处物体的成像会缩小。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "depth": 2,
+          "spin": 25,
+          "blend": 0
+        },
+        "highlight": [
+          "model"
+        ]
+      }
+    },
+    "lab": {
+      "title": "操作模型",
+      "text": "拖动盒子沿视线移动，比较透视比例为零和为一时成像宽度如何随深度变。再转动盒子。",
+      "controls": [
+        {
+          "id": "depth",
+          "label": "盒子深度",
+          "type": "range",
+          "min": 1,
+          "max": 6,
+          "step": 0.25,
+          "initial": 2,
+          "unit": "",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0.08,
+              0
+            ]
+          }
+        },
+        {
+          "id": "spin",
+          "label": "旋转角",
+          "type": "range",
+          "min": 0,
+          "max": 180,
+          "step": 5,
+          "initial": 25,
+          "unit": "°",
+          "gesture": {
+            "type": "press",
+            "key": "ArrowRight"
+          }
+        },
+        {
+          "id": "blend",
+          "label": "透视比例",
+          "type": "range",
+          "min": 0,
+          "max": 1,
+          "step": 0.1,
+          "initial": 0,
+          "unit": "",
+          "gesture": {
+            "type": "press",
+            "key": "ArrowRight"
+          }
+        }
+      ],
+      "figure": {
+        "id": "diagram",
+        "scene": "lab"
+      }
+    },
+    "checkpoint": {
+      "title": "检验你的判断",
+      "text": "正交投影中，保持姿态，把盒子沿深度方向移远，投影宽度如何变？",
+      "choices": [
+        {
+          "label": "保持不变",
+          "correct": true,
+          "feedback": "正交投影的倍率与深度无关。"
+        },
+        {
+          "label": "变小",
+          "correct": false,
+          "feedback": "远小近大是透视投影的特征。"
+        }
+      ]
+    },
+    "hint": {
+      "title": "换个角度想",
+      "text": "回想刚才哪些量被固定、哪些量随操作变化。把反馈中的关系应用到这道题。",
+      "hint": "远小近大是透视投影的特征。"
+    },
+    "recap": {
+      "title": "把关系带走",
+      "text": "同姿态物体只在深度方向平移时，正交投影尺寸保持不变；透视投影的尺度取决于到相机的距离。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "depth": 2,
+          "spin": 25,
+          "blend": 0
+        }
+      }
+    }
+  }
+}

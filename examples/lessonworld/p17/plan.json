@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "public-p17",
+  "title": "在损失地形上拟合直线",
+  "summary": "改变截距会移动直线，改变斜率会旋转直线。每一组参数都在地形上对应一个平均平方误差。",
+  "language": "zh-Hans",
+  "start": "observe",
+  "objectives": [
+    {
+      "id": "concept",
+      "text": "平方损失对这组线性参数是凸的。接近低谷时，观测点到直线的垂直残差整体变小。"
+    }
+  ],
+  "sourceUnitIds": [
+    "source-p17"
+  ],
+  "acts": [
+    {
+      "id": "lesson",
+      "objectiveIds": [
+        "concept"
+      ],
+      "sourceUnitIds": [
+        "source-p17"
+      ],
+      "beats": [
+        {
+          "id": "observe",
+          "type": "explain",
+          "next": "lab",
+          "intent": "形成观察预期"
+        },
+        {
+          "id": "lab",
+          "type": "explore",
+          "next": "checkpoint",
+          "intent": "操作模型并用读数比较"
+        },
+        {
+          "id": "checkpoint",
+          "type": "mcq",
+          "next": "recap",
+          "onWrong": "hint",
+          "grants": [
+            "concept"
+          ],
+          "intent": "检验关键推论"
+        },
+        {
+          "id": "hint",
+          "type": "explain",
+          "next": "checkpoint",
+          "intent": "针对错误给出观察线索"
+        },
+        {
+          "id": "recap",
+          "type": "end",
+          "intent": "概括可迁移的关系"
+        }
+      ]
+    }
+  ]
+}

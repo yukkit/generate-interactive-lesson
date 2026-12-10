@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "id": "cross-product",
+  "title": "向量叉积｜两根箭头围出多大面积？",
+  "summary": "抓住向量端点转动，观察平行四边形面积，以及叉积箭头什么时候翻转。",
+  "language": "zh-Hans",
+  "start": "look",
+  "objectives": [
+    {
+      "id": "objective-1",
+      "text": "用平行四边形的面积解释叉积的大小。"
+    },
+    {
+      "id": "objective-2",
+      "text": "用从 u 转向 v 的方向判断叉积箭头沿 z 轴哪边。"
+    }
+  ],
+  "acts": [
+    {
+      "id": "activity",
+      "objectiveIds": [
+        "objective-1",
+        "objective-2"
+      ],
+      "beats": [
+        {
+          "id": "look",
+          "type": "explain",
+          "intent": "先建立叉积与底面积的几何联系",
+          "next": "maximize",
+          "visual": "先看到两支等长向量围住的面积，保持叉积箭头隐藏。"
+        },
+        {
+          "id": "maximize",
+          "type": "explore",
+          "intent": "学生转动向量端点，让平行四边形面积达到 1",
+          "next": "compare-angles",
+          "goal": {
+            "expression": "abs(sin(a*pi/180))",
+            "variables": {
+              "a": "angle"
+            },
+            "between": [
+              0.996,
+              1
+            ],
+            "sample": {
+              "angle": 90
+            }
+          },
+          "visual": "让向量端点可拖，观察面积到达最大时的几何关系。",
+          "readingChecks": [
+            {
+              "reading": "area",
+              "settings": {
+                "angle": 0
+              },
+              "between": [
+                0,
+                0
+              ]
+            },
+            {
+              "reading": "area",
+              "settings": {
+                "angle": 90
+              },
+              "between": [
+                1,
+                1
+              ]
+            },
+            {
+              "reading": "area",
+              "settings": {
+                "angle": -90
+              },
+              "between": [
+                1,
+                1
+              ]
+            },
+            {
+              "reading": "vertical",
+              "settings": {
+                "angle": 90
+              },
+              "between": [
+                1,
+                1
+              ]
+            },
+            {
+              "reading": "vertical",
+              "settings": {
+                "angle": -90
+              },
+              "between": [
+                -1,
+                -1
+              ]
+            }
+          ]
+        },
+        {
+          "id": "compare-angles",
+          "type": "explore",
+          "next": "decide-direction",
+          "intent": "用曲线比较正负角与相同面积。",
+          "visual": "向量、阴影面积、曲线上的标记与竖直分量共享同一个角度。",
+          "readingChecks": [
+            {
+              "reading": "area",
+              "settings": {
+                "angle": 30
+              },
+              "between": [
+                0.49,
+                0.51
+              ]
+            },
+            {
+              "reading": "area",
+              "settings": {
+                "angle": -30
+              },
+              "between": [
+                0.49,
+                0.51
+              ]
+            }
+          ]
+        },
+        {
+          "id": "decide-direction",
+          "type": "mcq",
+          "intent": "区分 90 度和负 90 度时的同面积和反方向",
+          "next": "area-rule",
+          "onWrong": "direction-hint"
+        },
+        {
+          "id": "direction-hint",
+          "type": "explain",
+          "intent": "用负角的叉积给出右手定则提示",
+          "next": "decide-direction"
+        },
+        {
+          "id": "area-rule",
+          "type": "end",
+          "intent": "归纳叉积大小的面积意义和方向"
+        }
+      ]
+    }
+  ]
+}

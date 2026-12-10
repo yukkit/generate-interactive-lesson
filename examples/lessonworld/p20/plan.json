@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "public-p20",
+  "title": "用两片透镜把平行光调回平行",
+  "summary": "凸物镜先使光束会聚。光束到达焦点之前，凹目镜可减小会聚速度。",
+  "language": "zh-Hans",
+  "start": "observe",
+  "objectives": [
+    {
+      "id": "concept",
+      "text": "伽利略望远镜无焦时 D=f₁−|f₂|，角放大率大小为 f₁/|f₂|。斜入射仍可平行出射，但方向变化。"
+    }
+  ],
+  "sourceUnitIds": [
+    "source-p20"
+  ],
+  "acts": [
+    {
+      "id": "lesson",
+      "objectiveIds": [
+        "concept"
+      ],
+      "sourceUnitIds": [
+        "source-p20"
+      ],
+      "beats": [
+        {
+          "id": "observe",
+          "type": "explain",
+          "next": "lab",
+          "intent": "形成观察预期"
+        },
+        {
+          "id": "lab",
+          "type": "explore",
+          "next": "checkpoint",
+          "intent": "操作模型并用读数比较"
+        },
+        {
+          "id": "checkpoint",
+          "type": "free-response",
+          "next": "recap",
+          "onWrong": "hint",
+          "grants": [
+            "concept"
+          ],
+          "intent": "检验关键推论"
+        },
+        {
+          "id": "hint",
+          "type": "explain",
+          "next": "checkpoint",
+          "intent": "针对错误给出观察线索"
+        },
+        {
+          "id": "recap",
+          "type": "end",
+          "intent": "概括可迁移的关系"
+        }
+      ]
+    }
+  ]
+}

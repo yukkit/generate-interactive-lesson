@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lesson editor</title>
+<style><!-- CSS --></style>
+<header>
+  <div><p id="editor-name"></p><h1 id="lesson"></h1></div>
+  <button type="button" id="publish" class="primary"></button>
+</header>
+<div class="save-feedback"><p id="status" role="status"></p><a id="download" hidden></a></div>
+<main>
+  <nav aria-labelledby="steps-label"><h2 id="steps-label"></h2><div id="steps"></div></nav>
+  <form id="edit"><h2 id="edit-label"></h2><p id="purpose" hidden></p><div id="fields"></div></form>
+  <section class="preview" aria-labelledby="preview-label">
+    <div class="preview-bar"><h2 id="preview-label"></h2><button type="submit" form="edit" id="refresh"></button></div>
+    <iframe id="preview" sandbox="allow-scripts" title="Lesson preview"></iframe>
+  </section>
+</main>
+<script id="data" type="application/json"><!-- DATA --></script>
+<script><!-- SCRIPT --></script>
+</html>

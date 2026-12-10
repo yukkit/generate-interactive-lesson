@@ -1,11 +1,14 @@
+import { checkMasteryRoutes } from "./paths.mjs";
 import { nextTargets } from "./lesson.ts";
-import { atGoal, builtInLocale, controlAccepts, figurePose, goalConditions, REQUIRED_LABELS, targetValue, UI_TEXT } from "./runtime.mjs";
+import { answerOutcome, atGoal, builtInLocale, controlAccepts, figurePose, goalConditions, isQuestion, REFLECTION_LIMIT, REQUIRED_LABELS, responseAccepts, targetValue, UI_TEXT } from "./runtime.mjs";
 
 const ID = /^[a-z][a-z0-9-]*$/;
 const BEATS = {
   explain: ["next", "autoAdvance"],
-  explore: ["next", "goal"],
+  explore: ["next", "goal", "readingChecks"],
   mcq: ["next", "onWrong", "grants", "misconceptions"],
+  "free-response": ["next", "onWrong", "grants"],
+  reflect: ["next"],
   branch: ["skill", "misconception", "ifMet", "ifMissing"],
   end: [],
 };
@@ -16,7 +19,7 @@ const SHAPES = {
   polygon: ["points"],
   text: ["x", "y", "label"],
 };
-const TEXT_FIELDS = ["title", "text", "hint", "figure", "audio", "narration", "cues"];
+const TEXT_FIELDS = ["title", "text", "hint", "figure", "layout", "audio", "narration", "cues", "captions"];
 const has = (object, key) => Object.hasOwn(object, key);
 const nonempty = value => typeof value === "string" && Boolean(value.trim());
 const validId = value => typeof value === "string" && ID.test(value);
@@ -92,86 +95,6 @@ function visit(start, next) {
   return seen;
 }
 
-function validateMasteryRoutes(start, beats, content) {
-  const guards = [...beats.values()].filter(beat => beat.type === "branch");
-  const skills = [...new Set(guards.map(beat => beat.skill ? "skill:" + beat.skill : "wrong:" + beat.misconception))];
-  const masks = new Map(skills.map((skill, index) => [skill, 1n << BigInt(index)]));
-  const states = new Map();
-  const queue = [];
-  const endings = [];
-  const detours = new Map();
-  function enter(id, earned, previous) {
-    const key = id + ":" + earned;
-    let state = states.get(key);
-    if (!state) {
-      requireValue(states.size < 20000, "plan", "too many distinct mastery states; simplify the skill branches");
-      state = { key, id, earned, incoming: [], outgoing: [] };
-      states.set(key, state);
-      queue.push(state);
-    }
-    if (previous) {
-      state.incoming.push(previous);
-      states.get(previous).outgoing.push(key);
-    }
-    return key;
-  }
-  enter(start, 0n);
-  for (let index = 0; index < queue.length; index++) {
-    const { key, id, earned } = queue[index];
-    const beat = beats.get(id);
-    switch (beat.type) {
-      case "end":
-        endings.push(key);
-        break;
-      case "mcq": {
-        const grants = (beat.grants ?? []).reduce((bits, skill) => bits | (masks.get("skill:" + skill) ?? 0n), earned);
-        const wrong = Object.entries(beat.misconceptions ?? {});
-        const cleared = wrong.reduce((bits, [id]) => bits & ~(masks.get("wrong:" + id) ?? 0n), grants);
-        enter(beat.next, cleared, key);
-        const choices = content?.beats[id].choices;
-        if (!detours.has(id)) detours.set(id, new Set());
-        const targets = detours.get(id);
-        if (!choices || choices.some(choice => !choice.correct && !choice.misconception)) targets.add(enter(beat.onWrong, earned, key));
-        for (const [misconception, target] of wrong) targets.add(enter(target, earned | (masks.get("wrong:" + misconception) ?? 0n), key));
-        break;
-      }
-      case "branch":
-        enter(earned & masks.get(beat.skill ? "skill:" + beat.skill : "wrong:" + beat.misconception) ? beat.ifMet : beat.ifMissing, earned, key);
-        break;
-      default:
-        enter(beat.next, earned, key);
-    }
-  }
-  for (const [checkpoint, targets] of detours) {
-    const remaining = new Map(queue.map(state => [state.key, state.outgoing.length]));
-    const proven = new Set(queue.filter(state => state.id === checkpoint).map(state => state.key));
-    const pending = [...proven];
-    while (pending.length) {
-      for (const previous of states.get(pending.pop()).incoming) {
-        if (proven.has(previous)) continue;
-        const exits = remaining.get(previous) - 1;
-        remaining.set(previous, exits);
-        if (exits === 0) {
-          proven.add(previous);
-          pending.push(previous);
-        }
-      }
-    }
-    requireValue([...targets].every(key => states.get(key).id !== checkpoint && proven.has(key)), `beat ${checkpoint}`,
-      "the incorrect-answer detour must lead back to this question in every reachable learner state");
-  }
-  const reached = new Set(queue.map(state => state.id));
-  for (const id of beats.keys()) requireValue(reached.has(id), `beat ${id}`, "unreachable with the available skill grants");
-  const canFinish = new Set();
-  while (endings.length) {
-    const key = endings.pop();
-    if (canFinish.has(key)) continue;
-    canFinish.add(key);
-    endings.push(...states.get(key).incoming);
-  }
-  for (const state of queue) requireValue(canFinish.has(state.key), `beat ${state.id}`, "a reachable mastery state has no path to an ending");
-}
-
 export function validatePlan(plan) {
   object(plan, "plan", ["version", "id", "title", "language", "start", "summary", "objectives", "sourceUnitIds", "acts"]);
   requireValue(plan.version === 1 && validId(plan.id), "plan", "expected version 1 and a lowercase id");
@@ -200,13 +123,26 @@ export function validatePlan(plan) {
     for (const beat of act.beats) {
       const at = `beat ${beat.id}`;
       requireValue(has(BEATS, beat.type), at, "unknown beat type");
-      object(beat, at, ["id", "type", "intent", ...BEATS[beat.type]]);
+      object(beat, at, ["id", "type", "intent", ...(beat.type === "branch" ? [] : ["visual"]), ...BEATS[beat.type]]);
       requireValue(!beats.has(beat.id) && nonempty(beat.intent), at, "duplicate id or missing intent");
+      if (beat.visual !== undefined) requireValue(nonempty(beat.visual), at, "describe what the visual should make clear");
       if (beat.type === "explore" && beat.goal !== undefined) {
         validateGoal(beat.goal, at + ".goal");
       }
+      if (beat.type === "explore" && beat.readingChecks !== undefined) {
+        const location = at + ".readingChecks";
+        array(beat.readingChecks, location, check => check && validId(check.reading) && numericRange(check.between),
+          "provide a reading id and expected numeric interval for each check", 1);
+        for (const check of beat.readingChecks) {
+          object(check, location, ["reading", "settings", "between"]);
+          object(check.settings, location + ".settings");
+          requireValue(Object.entries(check.settings).every(([id, value]) =>
+            validId(id) && (Number.isFinite(value) || ["string", "boolean"].includes(typeof value))),
+          location, "settings must use named controls and playable values");
+        }
+      }
       if (beat.type === "explain" && beat.autoAdvance !== undefined) requireValue(beat.autoAdvance === "audio", at, "autoAdvance must be audio");
-      if (beat.type === "mcq") {
+      if (isQuestion(beat)) {
         if (beat.grants !== undefined) {
           array(beat.grants, at, validId, "grants must be skill ids");
           unique(beat.grants, at);
@@ -229,9 +165,8 @@ export function validatePlan(plan) {
   unique(usedUnits, "plan source coverage");
   requireValue(usedUnits.length === sourceUnits.length, "plan source coverage", "assign every source unit to exactly one act");
   requireValue(covered.length === objectives.length, "plan objective coverage", "assign every objective to exactly one act");
-  requireValue(beats.has(plan.start) && beats.get(plan.start).type !== "branch", "plan.start", "start must be a visible beat");
+  requireValue(beats.has(plan.start) && !["end", "branch"].includes(beats.get(plan.start).type), "plan.start", "start must be a visible teaching beat");
   const all = [...beats.values()];
-  requireValue(all.some(beat => beat.type === "explore" && beat.goal), "plan", "at least one learner action must gate advancement");
   const misconceptions = new Set(all.flatMap(beat => Object.keys(beat.misconceptions ?? {})));
   const granted = new Set(all.flatMap(beat => beat.grants ?? []));
   for (const beat of all) {
@@ -243,7 +178,7 @@ export function validatePlan(plan) {
   for (const beat of all) {
     const at = `beat ${beat.id}`;
     requireValue(reachable.has(beat.id), at, "beat is unreachable from start");
-    if (beat.type === "mcq") {
+    if (isQuestion(beat)) {
       const detours = [beat.onWrong, ...Object.values(beat.misconceptions ?? {})];
       requireValue(beat.next !== beat.id && !detours.includes(beat.next), at, "the correct answer needs an onward path distinct from remediation");
     }
@@ -251,11 +186,22 @@ export function validatePlan(plan) {
       requireValue(nextTargets(beat).every(id => beats.get(id).type !== "branch"), at, "each branch target must be a visible beat");
     }
   }
-  for (const type of ["explain", "explore", "mcq"]) {
-    requireValue(all.some(beat => beat.type === type), "plan", `an interactive lesson needs a ${type} beat`);
-  }
-  validateMasteryRoutes(plan.start, beats);
+  checkMasteryRoutes(plan.start, beats, { requireValue });
   return beats;
+}
+
+function validateGesture(gesture, control, at) {
+  const { type, by, value, key } = gesture ?? {};
+  const extra = { drag: ["by"], fill: ["value"], choose: ["value"], press: ["key"], click: [], hover: [] };
+  requireValue(typeof type === "string" && Object.hasOwn(extra, type), at, "unknown figure gesture");
+  object(gesture, at, ["type", ...extra[type]]);
+  if (type === "drag") {
+    requireValue(Array.isArray(by) && by.length === 2 && by.every(n => Number.isFinite(n) && Math.abs(n) < 1) &&
+      by.some(n => n !== 0), at, "drag needs a nonzero [x, y] offset in iframe fractions");
+  }
+  if (type === "fill") requireValue(control.type === "text" && controlAccepts(control, value), at, "fill needs a playable text value");
+  if (type === "choose") requireValue(control.type === "select" && controlAccepts(control, value), at, "choose needs a playable option");
+  if (type === "press") requireValue(nonempty(key), at, "press needs a key");
 }
 
 function validateControls(list, goal, at) {
@@ -263,7 +209,7 @@ function validateControls(list, goal, at) {
   unique(list.map(control => control.id), at);
   for (const control of list) {
     const where = at + "." + control.id;
-    const base = ["id", "label", "type", "initial"];
+    const base = ["id", "label", "type", "initial", "gesture"];
     if (control.type === "range") {
       object(control, where, [...base, "min", "max", "step", "unit"]);
       requireValue([control.min, control.max, control.step].every(Number.isFinite) &&
@@ -272,7 +218,8 @@ function validateControls(list, goal, at) {
       where, "range cannot reach its maximum with the given step");
       if (control.unit !== undefined) requireValue(typeof control.unit === "string", where, "unit must be text");
     } else if (control.type === "text") {
-      object(control, where, [...base, "maxLength", "samples"]);
+      object(control, where, [...base, "maxLength", "samples", "editor"]);
+      if (control.editor !== undefined) requireValue(typeof control.editor === "boolean" && control.gesture, where, "the HTML figure owns the code editor");
       if (control.maxLength !== undefined) requireValue(Number.isInteger(control.maxLength) && control.maxLength > 0 && control.maxLength <= 1000, where, "maxLength must be between 1 and 1000");
       if (control.samples !== undefined) {
         array(control.samples, where, value => controlAccepts(control, value) && value !== control.initial,
@@ -289,6 +236,9 @@ function validateControls(list, goal, at) {
       requireValue(control.type === "toggle", where, "unknown control type");
     }
     requireValue(controlAccepts(control, control.initial), where, "initial value is unavailable");
+    if (control.gesture !== undefined) {
+      validateGesture(control.gesture, control, where + ".gesture");
+    }
   }
   if (!goal) return;
   if (goal.expression !== undefined) {
@@ -435,7 +385,7 @@ function checkSvgBounds(figure, pose, values, controls, at) {
   }
 }
 
-function validatePose(detail, figures, at, interactive, narrationDraft) {
+function validatePose(detail, figures, at, interactive) {
   const pose = detail.figure;
   if (pose === undefined) {
     requireValue(!interactive && detail.cues === undefined, at, "interactive beats and narration cues require a figure");
@@ -479,7 +429,7 @@ function validatePose(detail, figures, at, interactive, narrationDraft) {
   checkPose();
   if (detail.cues !== undefined) {
     array(detail.cues, at, item => item && Number.isFinite(item.at) && item.at >= 0, "cues need times in seconds", 1);
-    requireValue(nonempty(detail.audio) || (narrationDraft && nonempty(detail.narration)), at, "narration cues need a local audio file or a narration draft");
+    requireValue(nonempty(detail.audio), at, "narration cues need a local audio file");
     let previous = -1;
     let cueState = {};
     for (const cue of detail.cues) {
@@ -495,7 +445,7 @@ function validatePose(detail, figures, at, interactive, narrationDraft) {
   }
 }
 
-export function validateContent(beats, content, plan, { narrationDraft = false } = {}) {
+export function validateContent(beats, content, plan) {
   object(content, "content", ["beats", "figures", "tutor", "labels"]);
   if (content.labels !== undefined || (plan && !builtInLocale(plan.language))) {
     const labels = Object.keys(UI_TEXT.en);
@@ -516,14 +466,54 @@ export function validateContent(beats, content, plan, { narrationDraft = false }
   for (const beat of expected) {
     const at = `content beat ${beat.id}`;
     const detail = content.beats[beat.id];
-    const extra = beat.type === "explore" ? ["controls"] : beat.type === "mcq" ? ["choices"] : [];
+    const extra = beat.type === "explore" ? ["controls", "goalGestures"] : beat.type === "mcq" ? ["choices"] :
+      beat.type === "free-response" ? ["response"] : beat.type === "reflect" ? ["reflection"] : [];
     object(detail, at, [...TEXT_FIELDS, ...extra]);
     requireValue(nonempty(detail.title) && nonempty(detail.text), at, "title and text are required");
+    if (beat.visual !== undefined) requireValue(detail.figure, at, "the planned visual needs a figure");
+    requireValue(detail.layout === undefined || (detail.layout === "wide" && has(content.figures, detail.figure?.id)),
+      at, "wide layout requires a figure");
     for (const key of ["audio", "hint", "narration"]) {
       if (detail[key] !== undefined) requireValue(nonempty(detail[key]), at, `${key} must be non-empty text`);
     }
-    if (beat.autoAdvance) requireValue(nonempty(detail.audio) || (narrationDraft && nonempty(detail.narration)), at, "automatic advance needs local narration audio");
-    if (beat.type === "explore") validateControls(detail.controls, beat.goal, at);
+    if (detail.captions !== undefined) {
+      requireValue(nonempty(detail.audio), at, "timed captions require local audio");
+      array(detail.captions, at + ".captions", item => item && nonempty(item.text), "provide caption text", 1);
+      let end = 0;
+      for (const item of detail.captions) {
+        object(item, at + ".captions", ["start", "end", "text"]);
+        requireValue(Number.isFinite(item.start) && Number.isFinite(item.end) && item.start >= end && item.end > item.start,
+          at, "caption times must be ordered, positive-duration ranges in seconds");
+        end = item.end;
+      }
+    }
+    if (beat.autoAdvance) requireValue(nonempty(detail.audio), at, "automatic advance needs local narration audio");
+    if (beat.type === "explore") {
+      validateControls(detail.controls, beat.goal, at);
+      if (beat.readingChecks) {
+        requireValue(content.figures[detail.figure?.id]?.kind === "html", at, "reading checks require a live HTML figure");
+        for (const check of beat.readingChecks) {
+          requireValue(Object.entries(check.settings).every(([id, value]) =>
+            controlAccepts(detail.controls.find(control => control.id === id), value)),
+          at, `reading "${check.reading}" has an unavailable control setting`);
+        }
+      }
+      if (detail.controls.some(control => control.gesture)) {
+        requireValue(Object.hasOwn(content.figures, detail.figure?.id) && content.figures[detail.figure.id]?.kind === "html",
+          at, "figure gestures require an HTML figure");
+      }
+      if (detail.goalGestures !== undefined) {
+        requireValue(beat.goal !== undefined, at, "goal gestures require a goal");
+        const atGestures = at + ".goalGestures";
+        array(detail.goalGestures, atGestures, entry => entry && validId(entry.control), "provide an ordered sequence of figure gesture checks", 1);
+        for (const entry of detail.goalGestures) {
+          object(entry, atGestures, ["control", "gesture"]);
+          const control = detail.controls.find(item => item.id === entry.control && item.gesture);
+          requireValue(control, atGestures, "goal gesture must target a figure control on this beat");
+          validateGesture(entry.gesture, control, atGestures);
+        }
+      }
+    }
     if (beat.type === "mcq") {
       array(detail.choices, at, choice => choice && nonempty(choice.label) && typeof choice.correct === "boolean" && nonempty(choice.feedback), "provide two or more choices with labels, correctness, and feedback", 2);
       for (const choice of detail.choices) {
@@ -536,9 +526,27 @@ export function validateContent(beats, content, plan, { narrationDraft = false }
       unique(detail.choices.map(choice => choice.label.trim()), at + ".choices");
       requireValue(detail.choices.filter(choice => choice.correct).length === 1, at, "mark exactly one correct answer");
     }
-    validatePose(detail, content.figures, at, beat.type === "explore", narrationDraft);
+    if (beat.type === "free-response") {
+      const { response } = detail;
+      object(response, at + ".response", ["label", "values", "between", "samples", "correctFeedback", "wrongFeedback"]);
+      requireValue([response.label, response.correctFeedback, response.wrongFeedback].every(nonempty),
+        at, "provide a response label and feedback for both outcomes");
+      requireValue((response.values === undefined && numericRange(response.between)) ||
+        (response.between === undefined && Array.isArray(response.values) && response.values.length && response.values.every(value => responseAccepts(value))),
+      at, "declare accepted text values or an inclusive numeric range");
+      requireValue(Array.isArray(response.samples) && response.samples.length === 2 && response.samples.every(value => responseAccepts(value)) &&
+        answerOutcome({ ...beat, response }, response.samples[0]).correct && !answerOutcome({ ...beat, response }, response.samples[1]).correct,
+      at, "supply one correct and one incorrect sample response, in that order");
+    }
+    if (beat.type === "reflect") {
+      const { reflection } = detail;
+      object(reflection, at + ".reflection", ["label", "review", "sample"]);
+      requireValue(nonempty(reflection.label) && nonempty(reflection.review) && responseAccepts(reflection.sample, REFLECTION_LIMIT),
+        at, `provide a reflection label, self-review guidance, and a sample up to ${REFLECTION_LIMIT} characters`);
+    }
+    validatePose(detail, content.figures, at, beat.type === "explore");
     if (detail.figure) used.add(detail.figure.id);
   }
   for (const id of Object.keys(content.figures)) requireValue(used.has(id), `figure ${id}`, "figure is never shown");
-  if (plan) validateMasteryRoutes(plan.start, beats, content);
+  if (plan) checkMasteryRoutes(plan.start, beats, { content, requireValue });
 }

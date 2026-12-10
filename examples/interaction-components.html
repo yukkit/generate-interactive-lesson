@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>课件交互组件示例</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #141e2a; background: #f6f8fb; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 68rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+  h1 { margin: 0 0 1.25rem; font-size: clamp(1.8rem, 4vw, 2.8rem); }
+  h2 { margin: 0; font-size: 1.25rem; }
+  p { margin: .25rem 0 1rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; }
+  section { padding: 1rem; background: #fff; border: 1px solid #cbd6e3; border-radius: .8rem; }
+  canvas { display: block; width: 100%; height: 16rem; background: #f6f9fe; border-radius: .5rem; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  canvas:focus-visible, button:focus-visible { outline: 3px solid #1559b9; outline-offset: 2px; }
+  .result { display: flex; justify-content: space-between; gap: .75rem; align-items: center; margin-top: .75rem; font-variant-numeric: tabular-nums; }
+  button { min-height: 2.75rem; padding: .4rem .85rem; font: inherit; background: #123657; color: white; border: 0; border-radius: .45rem; cursor: pointer; }
+  button[aria-disabled=true] { background: #edf2f7; color: #496072; cursor: default; }
+  ol { list-style: none; padding: 0; margin: 1rem 0; min-height: 7rem; }
+  li { margin-top: .4rem; padding: .4rem .75rem; border-left: 3px solid #127e68; background: #e7f6f1; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .actions output { min-width: 5rem; text-align: center; }
+</style>
+<main>
+  <h1>课件交互组件示例</h1>
+  <div class="grid">
+    <section aria-labelledby="plot-title">
+      <h2 id="plot-title">拖动读出函数值</h2>
+      <p id="plot-help">在曲线上拖动，或用方向键改变 x。</p>
+      <canvas id="plot" tabindex="0" role="slider" aria-valuemin="-2" aria-valuemax="2"
+        aria-label="函数的横坐标" aria-describedby="plot-help"></canvas>
+      <div class="result"><span>y = x² − 1</span><span>x = <output id="argument" aria-live="off"></output>，y = <output id="value" aria-live="off"></output></span></div>
+    </section>
+    <section aria-labelledby="orbit-title">
+      <h2 id="orbit-title">转动观察空间对角线</h2>
+      <p id="orbit-help">拖动或按方向键旋转，观察对角线连接的两个顶点。</p>
+      <canvas id="orbit" tabindex="0" role="img" aria-label="立方体的空间对角线" aria-describedby="orbit-help"></canvas>
+      <div class="result"><span>棱长 1，对角线长 √3</span><button id="reset">恢复视角</button></div>
+    </section>
+    <section aria-labelledby="steps-title">
+      <h2 id="steps-title">逐步读懂因果关系</h2>
+      <p>展开下一步，看水蒸气如何变成水滴。</p>
+      <ol id="sequence">
+        <li>潮湿空气接触冷的玻璃。</li>
+        <li hidden>玻璃附近的空气降温，达到露点。</li>
+        <li hidden>部分水蒸气凝结成小水滴。</li>
+      </ol>
+      <div class="actions"><button id="back">上一步</button><output id="progress"></output><button id="next">下一步</button></div>
+    </section>
+  </div>
+</main>
+<!-- lesson-simulation: plot, orbit, steps -->
+<script>
+const element = id => document.getElementById(id);
+const plot = element("plot");
+const f = x => x * x - 1;
+const points = Array.from({ length: 81 }, (_, sample) => {
+  const x = sample / 20 - 2;
+  return [x, f(x)];
+});
+let argument = 0;
+let plotArea;
+function paintPlot() {
+  const x = Number(argument.toFixed(2));
+  const y = f(x);
+  element("argument").value = x.toFixed(2);
+  element("value").value = y.toFixed(2);
+  plot.setAttribute("aria-valuenow", String(x));
+  plot.setAttribute("aria-valuetext", `x = ${x.toFixed(2)}，y = ${y.toFixed(2)}`);
+  plotArea = LessonPlot.draw(plot, {
+    x: [-2, 2], y: [-1, 3],
+    series: [{ color: "#1559b9", points }],
+    probe: { x, y },
+  });
+}
+LessonPlot.attachProbe(plot, {
+  min: -2, max: 2, step: .25,
+  area: () => plotArea,
+  value: () => argument,
+  change(value) { argument = value; paintPlot(); },
+});
+
+const surface = element("orbit");
+const coordinates = [-.5, .5];
+const vertices = coordinates.flatMap(x => coordinates.flatMap(y => coordinates.map(z => [x, y, z])));
+const edges = vertices.flatMap((point, from) =>
+  vertices.flatMap((other, to) => from < to && point.filter((coord, axis) => coord !== other[axis]).length === 1 ? [[from, to]] : []));
+function paintOrbit(view) {
+  const ctx = LessonSimulation.canvasContext(surface);
+  if (!ctx) return;
+  const { width, height } = surface.getBoundingClientRect();
+  ctx.clearRect(0, 0, width, height);
+  const distance = 3;
+  const scale = Math.min(width, height) * 1.35;
+  const positions = vertices.map(point => LessonOrbit.project(point, view, { width, height, distance, scale }));
+  const segments = [...edges.map(([from, to]) => ({ from, to })), { from: 0, to: 7, diagonal: true }];
+  const depth = ({ from, to }) => positions[from].depth + positions[to].depth;
+  for (const { from, to, diagonal } of segments.sort((a, b) => depth(b) - depth(a))) {
+    const [a, b] = [positions[from], positions[to]];
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = diagonal ? "#0a7862" : "#5d7898";
+    ctx.lineWidth = diagonal ? 4 : 2;
+    ctx.stroke();
+  }
+  for (const { x, y } of [positions[0], positions[7]]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#0a7862";
+    ctx.fill();
+  }
+}
+const camera = LessonOrbit.attach(surface, { yaw: .42, pitch: .34, change: paintOrbit });
+element("reset").addEventListener("click", camera.reset);
+new ResizeObserver(paintPlot).observe(plot);
+new ResizeObserver(() => paintOrbit(camera.view)).observe(surface);
+paintPlot();
+paintOrbit(camera.view);
+
+const steps = [...element("sequence").children];
+LessonSteps.attach({
+  previous: element("back"), next: element("next"), count: steps.length,
+  render(current) {
+    steps.forEach((step, index) => { step.hidden = index > current; });
+    element("progress").value = `${current + 1} / ${steps.length}`;
+  },
+});
+</script>
+</html>

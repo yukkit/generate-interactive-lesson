@@ -3,7 +3,7 @@
   "id": "ib-double-slit-investigation",
   "language": "zh-Hans",
   "title": "IB 物理 C.3｜双缝干涉实验室",
-  "summary": "比较缝距与屏距的作用，再用自己的参数复现参考亮纹。",
+  "summary": "用光学实验台探索波长、缝距和屏距，再用自己的参数复现参考亮纹。",
   "start": "investigate",
   "sourceUnitIds": [
     "pearson-c3-slit-geometry",
@@ -12,7 +12,7 @@
   "objectives": [
     {
       "id": "slit-effect",
-      "text": "分别改变缝距和屏距，比较亮纹间距的变化。"
+      "text": "亲手改变波长、缝距和屏距，比较条纹间距。"
     },
     {
       "id": "combine-ratios",
@@ -34,8 +34,12 @@
         {
           "id": "investigate",
           "type": "explore",
-          "intent": "学生选择调整变量的顺序，分别比较缝距和屏距对条纹的作用",
-          "next": "match-pattern"
+          "intent": "切换激光滤片，观察波长如何影响条纹间距",
+          "next": "match-pattern",
+          "goal": {
+            "control": "wavelength",
+            "equals": "450"
+          }
         },
         {
           "id": "match-pattern",
@@ -62,7 +66,20 @@
           "id": "explain-spacing",
           "type": "explain",
           "intent": "比较两种匹配结果，用路程差与小角近似解释",
-          "next": "transfer"
+          "next": "calculate-spacing"
+        },
+        {
+          "id": "calculate-spacing",
+          "type": "free-response",
+          "intent": "用实际单位算出新的亮纹间距",
+          "next": "transfer",
+          "onWrong": "recheck-units"
+        },
+        {
+          "id": "recheck-units",
+          "type": "explain",
+          "intent": "帮助学生在关系式中统一波长与缝距的单位",
+          "next": "calculate-spacing"
         },
         {
           "id": "transfer",

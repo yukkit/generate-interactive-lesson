@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "public-p10",
+  "title": "逐个电子怎样积出双缝条纹",
+  "summary": "屏幕记录的是离散的电子事件。积累很多事件后，可以比较经典两束散射和量子干涉模型的预测。",
+  "language": "zh-Hans",
+  "start": "observe",
+  "objectives": [
+    {
+      "id": "concept",
+      "text": "单次探测是局域的；许多次探测的分布由概率振幅干涉决定。远场小角近似下，Δx≈λL/d。"
+    }
+  ],
+  "sourceUnitIds": [
+    "source-p10"
+  ],
+  "acts": [
+    {
+      "id": "lesson",
+      "objectiveIds": [
+        "concept"
+      ],
+      "sourceUnitIds": [
+        "source-p10"
+      ],
+      "beats": [
+        {
+          "id": "observe",
+          "type": "explain",
+          "next": "lab",
+          "intent": "形成观察预期"
+        },
+        {
+          "id": "lab",
+          "type": "explore",
+          "next": "checkpoint",
+          "intent": "操作模型并用读数比较"
+        },
+        {
+          "id": "checkpoint",
+          "type": "mcq",
+          "next": "recap",
+          "onWrong": "hint",
+          "grants": [
+            "concept"
+          ],
+          "intent": "检验关键推论"
+        },
+        {
+          "id": "hint",
+          "type": "explain",
+          "next": "checkpoint",
+          "intent": "针对错误给出观察线索"
+        },
+        {
+          "id": "recap",
+          "type": "end",
+          "intent": "概括可迁移的关系"
+        }
+      ]
+    }
+  ]
+}

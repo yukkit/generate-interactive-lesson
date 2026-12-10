@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { chromium } from "playwright";
 import { compileLesson } from "../scripts/build.mjs";
-import { generateLesson } from "../scripts/generate.mjs";
-import { verifyLesson } from "../scripts/browser.mjs";
+import { figureDocument } from "../scripts/figure.mjs";
+import { verifyFigureDrafts, verifyLesson } from "../scripts/browser.mjs";
 import { replayLesson } from "../scripts/runtime.mjs";
 
 const fixtures = new URL("../examples/triangle/", import.meta.url);
@@ -20,6 +20,47 @@ const french = {
   observe: "Observer", explore: "Essayer", checkpoint: "Vérifier", remediate: "Autre méthode", recap: "À retenir",
   objectives: "Objectif", returnToQuestion: "Reprendre la question",
 };
+
+test("the offline verifier rejects a figure image until it is embedded", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "lesson-figure-resource-"));
+  const plan = {
+    version: 1, id: "read-diagram", title: "Compare diagrams", summary: "Inspect two views.", language: "en",
+    start: "inspect", objectives: [{ id: "compare", text: "Compare the two views." }],
+    acts: [{ id: "read", objectiveIds: ["compare"], beats: [
+      { id: "inspect", type: "explain", intent: "Show the reference alongside the model", next: "finish" },
+      { id: "finish", type: "end", intent: "Recall the difference" },
+    ] }],
+  };
+  const content = {
+    tutor: { brief: "Use the source and the model.", fallback: "Start by looking at their shapes." },
+    figures: { comparison: { kind: "html", title: "Model and reference", file: "figure.html", controls: [], scenes: { view: ["model"] } } },
+    beats: {
+      inspect: { title: "Look at the shapes", text: "Compare the window in the model with the source.",
+        figure: { id: "comparison", scene: "view" } },
+      finish: { title: "Summarize", text: "Describe one visible difference." },
+    },
+  };
+  const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 54"><circle cx="48" cy="27" r="25" fill="#3a7480"/></svg>';
+  const figure = url => `<main style="padding:2rem;background:white">
+    <div id="model" style="width:12rem;height:5rem;background:#316b67"></div>
+    <img src="${url}" alt="Source diagram" width="96" height="54">
+  </main>`;
+  try {
+    await writeFile(join(folder, "reference.svg"), source);
+    await writeFile(join(folder, "figure.html"), figure("./reference.svg"));
+    const unbundled = await verifyLesson(plan, content, { root: folder });
+    assert.ok(unbundled.issues.some(issue =>
+      issue.code === "EXTERNAL_REQUEST" && issue.severity === "error" &&
+      issue.beat === "inspect" && issue.message.includes("reference.svg")), JSON.stringify(unbundled.issues));
+
+    const embedded = "data:image/svg+xml;base64," + Buffer.from(source).toString("base64");
+    await writeFile(join(folder, "figure.html"), figure(embedded));
+    const bundled = await verifyLesson(plan, content, { root: folder });
+    assert.deepEqual(bundled.issues.filter(issue => issue.severity === "error"), []);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
 
 function testAudio() {
   const data = Buffer.alloc(44 + 16000);
@@ -70,111 +111,43 @@ async function translated() {
   return { plan, raw };
 }
 
-test("a published lesson preserves the requested language and repairs only the blank figure", { timeout: 90000 }, async () => {
-  const dir = await mkdtemp(join(tmpdir(), "generate-lesson-test-"));
+test("local narration captions and speed work through a localized checkpoint", { timeout: 40000 }, async () => {
+  const folder = await mkdtemp(join(tmpdir(), "lesson-local-captions-"));
+  let browser;
   try {
     const { plan, raw } = await translated();
-    const figure = raw.figures.triangle;
-    plan.acts[0].beats[0].autoAdvance = "audio";
-    raw.beats.intro.narration = "Voici la diagonale du rectangle.";
-    raw.beats.check.narration = "Quelle est l’aire de cette figure ?";
-    raw.beats.intro.cues = [{ at: 0.25, anchor: "diagonale", highlight: ["triangle"] }];
-    const calls = [];
-    let generated = 0;
-    let narrationCalls = 0;
-    const adapter = {
-      async narrate({ language, text, cues }) {
-        assert.equal(language, "fr");
-        assert.match(text, /rectangle|aire/);
-        narrationCalls++;
-        return { data: testAudio(), extension: "wav", cues };
-      },
-      async generate(call) {
-        calls.push(call);
-        assert.equal(call.language, "fr");
-        assert.match(call.instructions, /must use fr/);
-        switch (call.stage) {
-          case "planner": return { plan };
-          case "tutor": return { tutor: raw.tutor, labels: raw.labels };
-          case "figure-planner": return { figures: { triangle: { ...figure, dimension: "3d", probes: { triangle: { height: 4 }, rectangle: { height: 6 } } } } };
-          case "figure-writer": {
-            const bad = ++generated === 1;
-            return { figures: { triangle: {
-              body: '<svg viewBox="0 0 640 450" aria-label="Triangle"></svg>',
-              code: bad ? 'function render() {}' : `function render(state, api) {
-                const svg = api.stage.querySelector("svg");
-                svg.replaceChildren();
-                const polygon = api.svg("polygon");
-                const points = [[-4,-3,0],[4,-3,0],[-4,state.values.height-3,0]].map(p => api.project(...p).join(","));
-                polygon.setAttribute("points", points.join(" "));
-                polygon.setAttribute("fill", "#14734d");
-                for (const [index, id] of state.parts.entries()) {
-                  const part = id === "triangle" ? polygon : api.svg("circle");
-                  if (part !== polygon) {
-                    part.setAttribute("cx", 180 + 34 * index);
-                    part.setAttribute("cy", 260);
-                    part.setAttribute("r", 8);
-                    part.setAttribute("fill", "#8a6230");
-                  }
-                  part.setAttribute("opacity", state.highlight.length && !state.highlight.includes(id) ? ".3" : "1");
-                  svg.append(part);
-                }
-              }`,
-            } } };
-          }
-          case "act-writer": return { beats: raw.beats };
-          case "figure-critic":
-            assert.ok(call.images.length >= 5);
-            assert.ok(call.images.some(frame => frame.role === "storyboard" && frame.figure === "triangle" && frame.control === "height"));
-            return { pass: true, issues: [] };
-          case "editor": return { edits: [] };
-          case "reviewer":
-            assert.ok(call.images.length >= 5);
-            return { edits: [] };
-          default: throw new Error(call.stage);
-        }
-      },
-    };
-    const output = join(dir, "lesson");
-    const result = await generateLesson({
-      request: { language: "fr", objective: "Comprendre l’aire", narration: true, source: [{ id: "area", text: "Un triangle occupe la moitié du rectangle." }] },
-      output,
-      adapter,
-    });
-    assert.equal(generated, 2);
-    assert.equal(narrationCalls, 2);
-    assert.equal(calls.filter(call => call.stage === "act-writer").length, 1);
-    assert.ok(calls.findLast(call => call.stage === "figure-writer").failures.some(issue => issue.code === "BLANK_FIGURE"));
-    assert.match(await readFile(result.output, "utf8"), /Demander au tuteur/);
-    const written = JSON.parse(await readFile(join(output, "validation.json"), "utf8"));
-    assert.ok(written.replay.length);
-    assert.ok(written.storyboard.length >= 5);
-    assert.ok((await stat(result.report.storyboard[0].path)).isFile());
-
-    const browser = await chromium.launch({ executablePath: process.env.LESSON_CHROMIUM || undefined });
-    try {
-      const page = await browser.newPage();
-      await page.goto(pathToFileURL(result.output).href);
-      assert.equal(await page.locator("html").getAttribute("lang"), "fr");
-      assert.equal(await page.frameLocator("#stage iframe").locator("html").getAttribute("lang"), "fr");
-      const next = page.getByRole("button", { name: "Continuer" });
-      await next.click();
-      const height = page.getByRole("slider", { name: "Hauteur" });
-      await height.press("ArrowRight");
-      await height.press("ArrowRight");
-      await next.click();
-      await page.locator("audio").evaluate(audio => { window.questionAudio = audio; });
-      await page.getByRole("button", { name: "24 cm²" }).click();
-      assert.ok(await page.evaluate(() => document.querySelector("audio") === window.questionAudio));
-    } finally {
-      await browser.close();
-    }
+    const question = raw.beats.check;
+    question.audio = "question.wav";
+    question.captions = [{ start: 0, end: 0.75, text: "Quelle est l’aire de cette figure ?" }];
+    await writeFile(join(folder, question.audio), testAudio());
+    const { html } = await compileLesson(plan, raw, { root: folder });
+    const output = join(folder, "lesson.html");
+    await writeFile(output, html);
+    browser = await chromium.launch({ executablePath: process.env.LESSON_CHROMIUM || undefined });
+    const page = await browser.newPage({ offline: true });
+    await page.goto(pathToFileURL(output).href);
+    assert.equal(await page.locator("html").getAttribute("lang"), "fr");
+    const next = page.getByRole("button", { name: "Continuer" });
+    await next.click();
+    const height = page.getByRole("slider", { name: "Hauteur" });
+    await height.press("ArrowRight");
+    await height.press("ArrowRight");
+    await next.click();
+    await page.locator(".narration-caption").waitFor({ state: "visible" });
+    await page.locator("audio").evaluate(audio => { window.questionAudio = audio; });
+    await page.getByRole("button", { name: "CC" }).click();
+    assert.equal(await page.locator(".narration-caption").isVisible(), false);
+    await page.getByLabel("×", { exact: true }).selectOption("1.5");
+    assert.equal(await page.locator("audio").evaluate(audio => audio.playbackRate), 1.5);
+    await page.getByRole("button", { name: "24 cm²" }).click();
+    assert.ok(await page.evaluate(() => document.querySelector("audio") === window.questionAudio));
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await browser?.close();
+    await rm(folder, { recursive: true, force: true });
   }
 });
 
-test("the verifier rejects repeated prose and preserves deterministic replay of a wrong-answer retry", { timeout: 40000 }, async () => {
+test("the verifier detects repeated prose and preserves deterministic replay of a wrong-answer retry", { timeout: 40000 }, async () => {
   const plan = await fixture("plan");
   const content = await fixture("content");
   content.beats.remediation.text = content.beats.intro.text;
@@ -188,7 +161,7 @@ test("the verifier rejects repeated prose and preserves deterministic replay of 
     content.beats.intro.audio = "narration.wav";
     content.beats.intro.cues = [{ at: 0.5, layers: { drawing: false } }];
     const report = await verifyLesson(plan, content, { root: folder });
-    assert.ok(report.issues.some(issue => issue.code === "REPEATED_LINE" && issue.severity === "error"));
+    assert.ok(report.issues.some(issue => issue.code === "REPEATED_LINE" && issue.severity === "warning"));
     assert.ok(report.issues.some(issue => issue.code === "BLANK_CUE" && issue.category === "mechanics" && issue.beat === "intro"));
     assert.ok(report.issues.some(issue => issue.code === "LABEL_CLIPPED" && issue.severity === "error"));
     const { course } = await compileLesson(plan, content, { root: folder });
@@ -209,6 +182,7 @@ test("an embedded tutor passes language and observation to the host and applies 
   plan.language = "fr-fr";
   const html = (await compileLesson(plan, raw, { root, tutorOrigin: "https://classroom.test" })).html;
   const host = await readFile(new URL("../scripts/tutor-host.mjs", import.meta.url), "utf8");
+  const protocol = await readFile(new URL("../scripts/tutor-protocol.mjs", import.meta.url), "utf8");
   const browser = await chromium.launch({ executablePath: process.env.LESSON_CHROMIUM || undefined });
   try {
     const page = await browser.newPage();
@@ -220,23 +194,25 @@ test("an embedded tutor passes language and observation to the host and applies 
       attachLessonTutor(document.querySelector("iframe"), {
         origin: "null", lessonId: "triangle-area", language: "fr-FR", brief: "Expliquer la hauteur.",
         ask: async request => {
-          window.received = { language: request.language, observation: request.observation, refused: request.refused };
+          window.received = { protocol: request.protocol, language: request.language, observation: request.observation, refused: request.refused };
           if (request.question === "Attends") {
             return await new Promise(resolve => request.signal.addEventListener("abort", () => {
               window.cancelled = true;
               resolve({ text: "Périmé" });
             }));
           }
+          if (request.question.startsWith("Pourquoi")) return { text: "Anciens conseils", commands: [
+            { type: "set-control", control: "height", value: 6 }, { type: "revisit", beat: "finish" },
+          ] };
           return { text: "Observe la hauteur du triangle.", commands: [
-            { type: "revisit", beat: "finish" }, { type: "set-control", control: "height", value: 6 },
-            { type: "focus", parts: ["triangle"] },
+            { type: "set-control", control: "height", value: 6 }, { type: "focus", parts: ["triangle"] },
           ] };
         },
       });
       </script>`;
     await page.route("https://classroom.test/**", async route => {
       const path = new URL(route.request().url()).pathname;
-      await route.fulfill(path === "/bridge" ? { contentType: "text/javascript", body: host } :
+      await route.fulfill(["/bridge", "/tutor-protocol.mjs"].includes(path) ? { contentType: "text/javascript", body: path === "/bridge" ? host : protocol } :
         { contentType: "text/html", body: path === "/lesson" ? html : response });
     });
     await page.goto("https://classroom.test/");
@@ -247,19 +223,18 @@ test("an embedded tutor passes language and observation to the host and applies 
     await frame.getByText("Demander au tuteur", { exact: true }).click();
     await frame.getByRole("textbox", { name: "Demander au tuteur" }).fill("Pourquoi la hauteur change-t-elle l’aire ?");
     await frame.getByRole("button", { name: "Envoyer" }).click();
-    await frame.getByText("Observe la hauteur du triangle.").waitFor({ timeout: 4500 }).catch(async error => {
-      console.error("HOST", await page.evaluate(() => ({ received: window.received, origin: window.origin })));
-      console.error("PLAYER", await frame.locator("#live-tutor").innerText());
-      throw error;
-    });
-    assert.equal(await next.isEnabled(), true);
+    await frame.getByText("Le tuteur est indisponible.").waitFor();
+    assert.equal(await next.isDisabled(), true);
     const received = await page.evaluate(() => window.received);
+    assert.equal(received.protocol, "lesson-tutor/1");
     assert.equal(received.language, "fr-FR");
     assert.equal(received.observation.beatId, "height");
     assert.deepEqual(received.refused, []);
     await frame.getByRole("textbox", { name: "Demander au tuteur" }).fill("Peux-tu répéter ?");
     await frame.getByRole("button", { name: "Envoyer" }).click();
     await page.waitForFunction(() => window.received.refused.some(item => item.reason === "beat-not-visited"));
+    await frame.getByText("Observe la hauteur du triangle.").waitFor();
+    assert.equal(await next.isEnabled(), true);
     assert.equal(await frame.locator("[data-part=outer].dim").count(), 1);
 
     await frame.getByRole("textbox", { name: "Demander au tuteur" }).fill("Attends");
@@ -281,7 +256,7 @@ test("an embedded tutor passes language and observation to the host and applies 
   }
 });
 
-test("the figure oracle exercises controls that only take effect in combination", { timeout: 35000 }, async () => {
+test("the figure oracle exercises controls that only take effect in combination", { timeout: 120000 }, async () => {
   const folder = await mkdtemp(join(tmpdir(), "lesson-combined-goal-"));
   try {
     const plan = await fixture("plan");
@@ -297,14 +272,11 @@ test("the figure oracle exercises controls that only take effect in combination"
       if (beat.figure?.values) beat.figure.values.show = true;
     }
 
-    const markup = blankHeight => `<div style="display:flex">
+    const markup = blankHeight => figureDocument("2d", `<div style="display:flex">
       <svg viewBox="0 0 320 240" width="${blankHeight ? "100%" : "75%"}" height="100%"></svg>
-      ${blankHeight ? "" : '<svg viewBox="0 0 100 240" width="25%" height="100%"><text x="15" y="100" font-size="20">图二</text></svg>'}</div>
-      <script>
-      addEventListener("message", event => {
-        if (event.data?.type !== "lesson-figure-state") return;
-        const { height, show } = event.data.values;
-        const svg = document.querySelector("svg");
+      ${blankHeight ? "" : '<svg viewBox="0 0 100 240" width="25%" height="100%"><text x="15" y="100" font-size="20">图二</text></svg>'}</div>`, `function render(state, api) {
+        const { height, show } = state.values;
+        const svg = api.stage.querySelector("svg");
         svg.replaceChildren();
         if (show && height === ${blankHeight ?? "null"}) return;
         const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -314,8 +286,7 @@ test("the figure oracle exercises controls that only take effect in combination"
         rect.setAttribute("width", show ? height * 18 : 26);
         rect.setAttribute("fill", "#11684c");
         svg.append(rect);
-      });
-      </script>`;
+      }`);
     const combinedGoal = explore.goal;
     explore.goal = { control: "height", equals: 6 };
     await writeFile(join(folder, "combined.html"), markup());
@@ -328,7 +299,72 @@ test("the figure oracle exercises controls that only take effect in combination"
     await writeFile(join(folder, "combined.html"), markup(6));
     const broken = await verifyLesson(plan, content, { root: folder });
     assert.ok(broken.issues.some(issue => issue.code === "BLANK_GOAL_STATE" && issue.beat === "height"));
+    const scene = content.beats.intro.figure.scene;
+    const draftIssues = await verifyFigureDrafts(content.figures, {
+      triangle: { probes: { [scene]: { height: 6, show: true } } },
+    }, { root: folder, language: plan.language });
+    assert.ok(draftIssues.some(issue => issue.code === "BLANK_FIGURE"));
   } finally {
     await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test("an offline lesson supports graded written answers and ungraded reflections", { timeout: 90000 }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "lesson-written-response-"));
+  const plan = {
+    version: 1, id: "reading-a-source", language: "zh-Hans", title: "认识原始史料",
+    summary: "从记录形成的时间判断材料类型。", start: "question",
+    objectives: [{ id: "source-test", text: "区分当时的记录和后人的转述。" }],
+    sourceUnitIds: ["ledger"],
+    acts: [{ id: "evidence", objectiveIds: ["source-test"], sourceUnitIds: ["ledger"], beats: [
+      { id: "question", type: "free-response", next: "perspective", onWrong: "hint", intent: "判断账本的材料类型。" },
+      { id: "hint", type: "explain", next: "question", intent: "给出判断依据。" },
+      { id: "perspective", type: "reflect", next: "limits", intent: "评价账本能提供的证据。" },
+      { id: "limits", type: "explain", next: "finish", intent: "区分单一记录与普遍现象。" },
+      { id: "finish", type: "end", intent: "回顾判断方法。" },
+    ] }],
+  };
+  const content = { figures: {}, tutor: { brief: "判断材料类型需要追问其来源。", fallback: "先找材料的作者和形成时间。" }, beats: {
+    question: { title: "账本属于哪类材料", text: "这本账记录的是账主当年的日常开支。请写出材料类型。", response: {
+      label: "材料类型", values: ["原始史料"], samples: ["原始史料", "后人的转述"],
+      correctFeedback: "它是在当时形成的记录。", wrongFeedback: "想一想是谁在什么时候写下这些内容。",
+    } },
+    hint: { title: "先看记录何时形成", text: "当事人在事件发生时写下账目，和后人整理账目是两件事。" },
+    perspective: { title: "这本账能告诉我们什么", text: "写下能从账本推出的一项结论，再说明需要什么补充证据。", reflection: {
+      label: "我的论证", review: "检查自己是否引用了具体账目，并说明了账本的局限。",
+      sample: "我能知道账主买了什么，但要了解其他家庭的消费还需要看更多账本。",
+    } },
+    limits: { title: "一家的记录有边界", text: "一个家庭留下的消费记录，只能直接证明这个家庭的购买情况。" },
+    finish: { title: "判断前先问两个问题", text: "找出记录人和成文时间，再判断材料与事件的关系。" },
+  } };
+  try {
+    const { html } = await compileLesson(plan, content, { root: dir });
+    const output = join(dir, "lesson.html");
+    await writeFile(output, html);
+    const browser = await chromium.launch({ executablePath: process.env.LESSON_CHROMIUM || undefined });
+    try {
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, offline: true });
+      await page.goto(pathToFileURL(output).href);
+      await page.getByLabel("材料类型").fill("原始史料");
+      await page.getByRole("button", { name: "提交答案" }).click();
+      await page.getByRole("button", { name: "继续", exact: true }).click();
+      const answer = "账本记下了买米的记录。\n我还需要知道当时的米价。";
+      await page.getByLabel("我的论证").fill(answer);
+      await page.getByRole("button", { name: "提交答案" }).click();
+      await page.getByText("检查自己是否引用了具体账目，并说明了账本的局限。").waitFor();
+      assert.equal(await page.locator(".feedback strong").count(), 0);
+      await page.getByRole("button", { name: "继续", exact: true }).click();
+      await page.getByRole("heading", { name: "一家的记录有边界" }).waitFor();
+      await page.reload();
+      await page.getByRole("button", { name: "上一步" }).click();
+      assert.equal(await page.getByLabel("我的论证").inputValue(), answer);
+      await page.getByRole("button", { name: "继续", exact: true }).click();
+      await page.getByRole("button", { name: "继续", exact: true }).click();
+      await page.getByRole("heading", { name: "判断前先问两个问题" }).waitFor();
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

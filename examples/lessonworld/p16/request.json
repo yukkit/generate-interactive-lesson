@@ -1,0 +1,11 @@
+{
+  "language": "zh-Hans",
+  "objective": "较大的取代基会造成较强位阻，常使 SN2 变慢。背面进攻导致瓦尔登反转。",
+  "figureBrief": "拖动进攻进度，并切换不同体积的 R 基。把背面空间变窄与中心构型反转区分开。",
+  "source": [
+    {
+      "id": "source-p16",
+      "text": "进攻来自离去基团的背面。进攻方向可进入的空间影响速度，构型反转则来自键的变化方向。\n较大的取代基会造成较强位阻，常使 SN2 变慢。背面进攻导致瓦尔登反转。\n公开课例参考 https://lessonworld.fly.dev/lessons/p16/index.html"
+    }
+  ]
+}

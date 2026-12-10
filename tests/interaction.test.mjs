@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateExpression } from "../scripts/expression.mjs";
-import { atGoal, controlAccepts, figurePose, replayLesson, targetValue } from "../scripts/runtime.mjs";
+import { activeCourse, atGoal, controlAccepts, figurePose, replayLesson, startSession, targetValue, transition } from "../scripts/runtime.mjs";
 
 test("learner formula controls use bounded mathematical expressions", () => {
   assert.equal(evaluateExpression("-2^2 + sqrt(9) + 2*x", { x: 2 }), 3);
@@ -90,4 +90,31 @@ test("calculated targets treat slider step values and range boundaries consisten
   assert.ok(atGoal({ goal, controls }, state));
   assert.ok(atGoal({ goal: { ...goal, between: [0.3, 0.3] }, controls }, state));
   assert.equal(atGoal({ goal, controls }, { values: { gap: 0.35 } }), false);
+});
+
+test("a tutor turn inserts explanatory beats and replays only an accepted batch", () => {
+  const course = {
+    start: "intro", figures: {},
+    beats: {
+      intro: { id: "intro", type: "explain", next: "finish", title: "Intro" },
+      finish: { id: "finish", type: "end", title: "Finish" },
+    },
+  };
+  const initial = startSession(course);
+  const patch = { type: "patch-beat", beat: "intro", patch: { title: "New title" } };
+  const impossible = { type: "set-next", beat: "intro", next: "intro" };
+  assert.equal(transition(course, initial, { type: "tutor", commands: [patch, impossible] }), null);
+  assert.equal(activeCourse(course, initial).beats.intro.title, "Intro");
+  const event = { type: "tutor", commands: [patch,
+    { type: "add-beat", id: "detour", after: "intro", title: "Tip", text: "Compare equal sides." },
+    { type: "jump", beat: "detour" },
+  ] };
+  const session = transition(course, initial, event);
+  assert.equal(session.current.id, "detour");
+  assert.equal(activeCourse(course, session).beats.intro.title, "New title");
+  assert.equal(transition(course, session, { type: "tutor", commands: [
+    { type: "set-next", beat: "detour", next: "intro" },
+  ] }), null);
+  assert.equal(replayLesson(course, [event, { type: "advance" }]).current.id, "finish");
+  assert.equal(activeCourse(course, transition(course, session, { type: "restart" })).beats.detour, undefined);
 });

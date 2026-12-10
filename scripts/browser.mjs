@@ -4,6 +4,8 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { compileLesson, renderLessonDocument } from "./build.mjs";
+import { readVisibleNumber } from "./browser-reading.mjs";
+import { isOfflineResourceError, watchOfflineResources } from "./browser-resources.mjs";
 import { finding, goalEventsFor, inspectLesson, samplesFor } from "./quality.mjs";
 import { figurePose, UI_TEXT } from "./runtime.mjs";
 
@@ -41,6 +43,40 @@ async function rendered(page) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
+async function performGesture(page, control, gesture) {
+  const iframe = page.locator("#stage iframe");
+  const target = iframe.contentFrame().locator(`[data-lesson-control="${control.id}"]`);
+  const before = await page.evaluate(id => window.lessonAudit.snapshot().state.values[id], control.id);
+  const options = { timeout: 3000 };
+  switch (gesture.type) {
+    case "click": await target.click(options); break;
+    case "fill": await target.fill(gesture.value, options); break;
+    case "choose": await target.selectOption(gesture.value, options); break;
+    case "press": await target.press(gesture.key, options); break;
+    case "hover":
+      await page.locator("#beat-intro h2").hover(options);
+      await target.hover(options);
+      break;
+    case "drag": {
+      await target.scrollIntoViewIfNeeded(options);
+      const [handle, frame] = await Promise.all([target.boundingBox(options), iframe.boundingBox(options)]);
+      if (!handle || !frame) throw new Error("Drag handle is outside the drawing");
+      const x = handle.x + handle.width / 2;
+      const y = handle.y + handle.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(x + gesture.by[0] * frame.width, y + gesture.by[1] * frame.height, { steps: 8 });
+      } finally {
+        await page.mouse.up();
+      }
+      break;
+    }
+  }
+  await page.waitForFunction(({ id, before }) => window.lessonAudit.snapshot().state.values[id] !== before,
+    { id: control.id, before }, options);
+}
+
 function figureLayout(hosted) {
   const area = hosted ? document.body : document.querySelector("#stage svg");
   if (!area) return { clipped: [], overlap: [], small: [] };
@@ -72,10 +108,12 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
   const folder = await mkdtemp(join(tmpdir(), "lesson-browser-"));
   const issues = [];
   const storyboard = [];
+  const readings = [];
   let browser;
   try {
     if (screenshots) await mkdir(screenshots, { recursive: true });
     const file = join(folder, "candidate.html");
+    const entry = pathToFileURL(file).href;
     await writeFile(file, html);
     browser = await chromium.launch({
       executablePath: process.env.LESSON_CHROMIUM || undefined,
@@ -83,31 +121,52 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
     });
     const scopes = new Map(plan.acts.flatMap(act => act.beats.map(beat => [beat.id, act.id])));
     for (const viewport of sizes) {
-      const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
-      page.setDefaultTimeout(5000);
+      const page = await browser.newPage({ viewport, offline: true, reducedMotion: "reduce" });
+      page.setDefaultTimeout(12000);
       await page.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
-      let current;
+      let current = course.start;
       const priorScenes = new Map();
-      const report = (code, message, severity = "error", category = "visual") => {
+      const report = (code, message, severity = "error", category = "visual", details = {}) => {
         const beat = course.beats[current];
-        const item = finding(category, code, severity, message, { beat: current, act: scopes.get(current), figure: category === "visual" ? beat?.figure?.id : undefined });
+        const item = finding(category, code, severity, message, {
+          beat: current,
+          act: scopes.get(current),
+          figure: category === "visual" || code.startsWith("GESTURE_") ? beat?.figure?.id : undefined,
+          ...details,
+        });
         if (!issues.some(prior => prior.code === code && prior.beat === item.beat && prior.message === message)) issues.push(item);
       };
-      await page.route(/^https?:/, route => {
-        report("EXTERNAL_REQUEST", "A self-contained lesson attempted to load an external resource");
-        return route.abort();
-      });
+      watchOfflineResources(page, entry, message => report("EXTERNAL_REQUEST", message));
       page.on("pageerror", error => report("PAGE_ERROR", error.message));
       page.on("console", message => {
-        if (message.type() === "error") report("CONSOLE_ERROR", message.text(), "warning");
+        if (message.type() === "error" && !isOfflineResourceError(message)) report("CONSOLE_ERROR", message.text(), "warning");
       });
-      await page.goto(pathToFileURL(file).href, { waitUntil: "load" });
+      await page.goto(entry, { waitUntil: "domcontentloaded" });
       for (const beat of Object.values(course.beats)) {
         if (beat.type === "branch") continue;
         current = beat.id;
         await page.evaluate(id => window.lessonAudit.enter(id), beat.id);
-        if (beat.figure && course.figures[beat.figure.id].kind === "html") {
-          await page.locator("#stage iframe").contentFrame().locator("body").waitFor({ state: "attached" });
+        const figure = beat.figure && course.figures[beat.figure.id];
+        if (figure?.kind === "html") {
+          const frame = page.locator("#stage iframe").contentFrame();
+          if (figure.html.includes('data-lesson-rendered="false"')) {
+            const epoch = await page.evaluate(() => window.lessonAudit.snapshot().figureEpoch);
+            try {
+              await frame.locator(`#diagram[data-lesson-rendered="${epoch}"]`).waitFor({ state: "attached", timeout: 3000 });
+            } catch {
+              report("FIGURE_NOT_RENDERED", "The figure did not finish its first render");
+              continue;
+            }
+          } else {
+            await frame.locator("body").waitFor({ state: "attached" });
+          }
+        } else if (figure?.kind === "image") {
+          try {
+            await page.locator("#stage img").evaluate(image => image.decode(), undefined, { timeout: 3000 });
+          } catch {
+            report("MISSING_FIGURE", "The source image could not be decoded");
+            continue;
+          }
         }
         await rendered(page);
         const layout = await page.evaluate(() => {
@@ -142,6 +201,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           const setEvents = events => page.evaluate(({ beatId, events }) => {
             window.lessonAudit.enter(beatId);
             for (const event of events) window.lessonAudit.event(event);
+            return window.lessonAudit.snapshot();
           }, { beatId: beat.id, events });
 
           const initial = await snapshot();
@@ -181,7 +241,8 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
             if (example.pose && staticBaseline && !baseFigureBlank && image.equals(initial)) {
               const showsFewerParts = visible.length < figurePose(figure, beat.figure, {}).parts.length;
               const highlightsPart = example.pose.highlight?.length > 0 && example.pose.highlight.length < visible.length;
-              if (showsFewerParts || highlightsPart) report("FIGURE_POSE_HAS_NO_EFFECT", "A declared layer or part highlight has no visible effect");
+              if (highlightsPart) report("FIGURE_POSE_HAS_NO_EFFECT", `Highlighting ${example.pose.highlight.join(", ")} has no visible effect`);
+              else if (showsFewerParts) report("FIGURE_POSE_HAS_NO_EFFECT", `Changing layers ${Object.keys(example.pose.layers ?? {}).join(", ")} has no visible effect`);
             }
             if (!example.pose && staticBaseline && !image.equals(initial)) controlsWithEffect.add(example.control);
             if (viewport === sizes[0] && screenshots) {
@@ -231,7 +292,63 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
               else report("CONTROL_HAS_NO_VISIBLE_EFFECT", `No visible change for control ${control.id}`);
             }
           }
-          if (cases.length || goals.length > 1) {
+          for (const check of beat.readingChecks ?? []) {
+            const { state, figureEpoch } = await setEvents(Object.entries(check.settings)
+              .map(([control, value]) => ({ type: "control", control, value })));
+            let settled = true;
+            if (figure.html.includes("dataset.lessonReadingState")) {
+              const frame = page.frames().find(item => item.parentFrame() === page.mainFrame());
+              const expected = JSON.stringify([figureEpoch, figurePose(figure, beat.figure, state.values).values]);
+              settled = await frame.waitForFunction(value =>
+                document.querySelector("[data-lesson-reading-state]")?.dataset.lessonReadingState === value,
+              expected, { timeout: 3000 }).then(() => true, () => false);
+            }
+            await rendered(page);
+            const reading = page.locator("#stage iframe").contentFrame().locator(`[data-lesson-reading="${check.reading}"]`);
+            const { text, actual } = settled ? await readVisibleNumber(reading) : { text: "", actual: null };
+            const pass = Number.isFinite(actual) && actual >= check.between[0] && actual <= check.between[1];
+            readings.push({ beat: beat.id, viewport: viewport.width, ...check, actual, pass });
+            if (!pass) {
+              const observed = settled ? text || "no visible numeric value" : "no completed render for these settings";
+              report("READING_CHECK", `Reading ${check.reading} at ${JSON.stringify(check.settings)} must be in [${check.between.join(", ")}]; got ${observed}`);
+            }
+          }
+          if (cases.length || goals.length > 1 || beat.readingChecks?.length) {
+            await setEvents([]);
+            await rendered(page);
+          }
+          for (const control of (beat.controls ?? []).filter(item => item.gesture)) {
+            try {
+              await performGesture(page, control, control.gesture);
+            } catch (error) {
+              report("GESTURE_NOT_REGISTERED", `The ${control.gesture.type} on ${control.id} did not update the live course: ${error.message.split("\n")[0]}`,
+                "error", "mechanics", { control: control.id, gesture: control.gesture });
+            }
+            await setEvents([]);
+            await rendered(page);
+          }
+          const goalFigureControls = goals.map(goal => beat.controls?.find(control => control.id === goal.control))
+            .filter(control => control?.gesture);
+          if (goalFigureControls.length) {
+            const goalGestures = beat.goalGestures ?? goalFigureControls.map(control => ({ control: control.id, gesture: control.gesture }));
+            try {
+              for (const event of goals.filter(goal => !goalFigureControls.some(control => control.id === goal.control))) {
+                const input = page.locator(`#control-${event.control}`);
+                const control = beat.controls.find(item => item.id === event.control);
+                if (control.type === "select") await input.selectOption(event.value);
+                else if (control.type === "toggle") await input.setChecked(event.value);
+                else await input.fill(String(event.value));
+              }
+              const reached = page.locator("#beat-actions .goal.reached");
+              for (const entry of goalGestures) {
+                if (await reached.count()) break;
+                await performGesture(page, beat.controls.find(control => control.id === entry.control), entry.gesture);
+              }
+              if (!await reached.count()) throw new Error("Continue is still disabled");
+            } catch (error) {
+              report("GESTURE_GOAL_UNREACHABLE", `Could not reach the goal using the authored actions: ${error.message.split("\n")[0]}`,
+                "error", "mechanics", { goal: beat.goal, goalGestures });
+            }
             await setEvents([]);
             await rendered(page);
           }
@@ -245,6 +362,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           const duration = await audio.evaluate(element => element.duration);
           if (!Number.isFinite(duration)) report("UNREADABLE_AUDIO", "Narration is unreadable", "error", "mechanics");
           if ((beat.cues ?? []).some(cue => cue.at > duration)) report("CUE_AFTER_AUDIO", "Narration cue runs after audio ends", "error", "mechanics");
+          if (beat.captions?.at(-1)?.end > duration + .05) report("CAPTION_AFTER_AUDIO", "Caption runs after audio ends", "error", "mechanics");
         }
         if (viewport === sizes[0] && screenshots) {
           const path = join(screenshots, `${beat.id}.png`);
@@ -275,7 +393,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
     await browser?.close();
     await rm(folder, { recursive: true, force: true });
   }
-  return { issues, storyboard };
+  return { issues, storyboard, readings };
 }
 
 export async function verifyFigureDrafts(figures, blueprint, { root, language }) {
@@ -307,11 +425,15 @@ export async function verifyFigureDrafts(figures, blueprint, { root, language })
   return (await verifyBrowser(candidate.html, candidate.course, { acts: [] })).issues;
 }
 
-export async function verifyLesson(plan, content, { root, screenshots, ...options } = {}) {
-  const candidate = await compileLesson(plan, content, { root, audit: true });
+export async function verifyCompiledLesson(candidate, plan, options) {
   const review = inspectLesson(candidate.course, plan);
-  const browser = await verifyBrowser(candidate.html, candidate.course, plan, { screenshots, ...options });
-  return { ...review, issues: [...review.issues, ...browser.issues], storyboard: browser.storyboard };
+  const browser = await verifyBrowser(candidate.html, candidate.course, plan, options);
+  return { ...review, ...browser, issues: [...review.issues, ...browser.issues] };
+}
+
+export async function verifyLesson(plan, content, { root, ...options } = {}) {
+  const candidate = await compileLesson(plan, content, { root, audit: true });
+  return verifyCompiledLesson(candidate, plan, options);
 }
 
 if (import.meta.main) {

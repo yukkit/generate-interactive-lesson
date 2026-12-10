@@ -1,0 +1,130 @@
+{
+  "tutor": {
+    "brief": "把同一个角对应的小三角形、扇形和外三角形放在一起，就能用面积夹住 sin θ / θ。\n当 0 < θ < π/2 时，sin θ ≤ θ ≤ tan θ，所以 cos θ ≤ sin θ/θ ≤ 1。θ 用弧度表示，令 θ 趋近零可得到极限。",
+    "fallback": "把 θ ≤ tan θ 改写，得到的是 sin θ/θ ≥ cos θ。"
+  },
+  "figures": {
+    "diagram": {
+      "kind": "html",
+      "file": "figure.html",
+      "title": "用单位圆夹出 sin θ / θ 的极限",
+      "controls": [
+        "angle",
+        "pick"
+      ],
+      "scenes": {
+        "overview": [
+          "model",
+          "guide",
+          "result"
+        ],
+        "lab": [
+          "model",
+          "guide",
+          "result"
+        ]
+      }
+    }
+  },
+  "beats": {
+    "observe": {
+      "title": "先观察",
+      "text": "把同一个角对应的小三角形、扇形和外三角形放在一起，就能用面积夹住 sin θ / θ。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "angle": 0.85,
+          "pick": "0"
+        },
+        "highlight": [
+          "model"
+        ]
+      }
+    },
+    "lab": {
+      "title": "操作模型",
+      "text": "把扇形上的圆点拖向水平轴。观察三块面积趋近于零时，下面两个比值是怎样靠近 1 的。再切换要强调的面积。",
+      "controls": [
+        {
+          "id": "angle",
+          "label": "弧度 θ",
+          "type": "range",
+          "min": 0.05,
+          "max": 1.35,
+          "step": 0.05,
+          "initial": 0.85,
+          "unit": "",
+          "gesture": {
+            "type": "drag",
+            "by": [
+              0.13,
+              0.05
+            ]
+          }
+        },
+        {
+          "id": "pick",
+          "label": "突出面积",
+          "type": "select",
+          "initial": "0",
+          "options": [
+            {
+              "value": "0",
+              "label": "内三角形"
+            },
+            {
+              "value": "1",
+              "label": "扇形"
+            },
+            {
+              "value": "2",
+              "label": "外三角形"
+            }
+          ],
+          "gesture": {
+            "type": "choose",
+            "value": "1"
+          }
+        }
+      ],
+      "figure": {
+        "id": "diagram",
+        "scene": "lab"
+      }
+    },
+    "checkpoint": {
+      "title": "检验你的判断",
+      "text": "当 θ 缩小时，sin θ/θ 的上界是哪一项？",
+      "choices": [
+        {
+          "label": "固定的 1",
+          "correct": true,
+          "feedback": "1 是上界。cos θ 从下方靠近这个上界。"
+        },
+        {
+          "label": "随着 θ 变化的 cos θ",
+          "correct": false,
+          "feedback": "把 θ ≤ tan θ 改写，得到的是 sin θ/θ ≥ cos θ。"
+        }
+      ]
+    },
+    "hint": {
+      "title": "换个角度想",
+      "text": "回想刚才哪些量被固定、哪些量随操作变化。把反馈中的关系应用到这道题。",
+      "hint": "把 θ ≤ tan θ 改写，得到的是 sin θ/θ ≥ cos θ。"
+    },
+    "recap": {
+      "title": "把关系带走",
+      "text": "当 0 < θ < π/2 时，sin θ ≤ θ ≤ tan θ，所以 cos θ ≤ sin θ/θ ≤ 1。θ 用弧度表示，令 θ 趋近零可得到极限。",
+      "figure": {
+        "id": "diagram",
+        "scene": "overview",
+        "values": {
+          "angle": 0.85,
+          "pick": "0"
+        }
+      }
+    }
+  }
+}

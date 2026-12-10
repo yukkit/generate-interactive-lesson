@@ -1,0 +1,84 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>比较课例</title>
+<style>
+  :root{background:#eef3f1;color:#172e34;font:16px/1.5 system-ui}
+  body{margin:0 auto;padding:clamp(1rem,3vw,2.5rem);max-width:86rem}
+  header{display:flex;align-items:baseline;flex-wrap:wrap;gap:.8rem 2rem}a{color:#24594f}
+  .selectors{display:flex;gap:.6rem 1.6rem;flex-wrap:wrap;margin-block:1.6rem}
+  select,button{font:inherit;color:inherit;background:white;border:1px solid #a7bfb8;border-radius:.35rem;padding:.4rem;max-width:100%}
+  .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,31rem),1fr));gap:1.1rem}
+  section{min-width:0;background:white;border-radius:.6rem;padding:1rem}h2{font-size:1.15rem}
+  iframe,video,img{display:block;width:100%;max-height:64vh;aspect-ratio:4/3;object-fit:contain;border:0;background:#eef3f1}
+  #source-links{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding-block:1rem}
+  .pager{display:flex;justify-content:center;gap:.65rem;align-items:center;margin-top:.6rem}
+</style>
+<header><a href="./index.html">返回课例库</a><h1>按同一主题比较课例</h1></header>
+<div class="selectors"><label>主题 <select id="topic"></select></label><label>参考版本 <select id="version"></select></label></div>
+<div class="pair">
+  <section><h2>本地互动课</h2><iframe id="local" title="本地互动课" sandbox="allow-scripts"></iframe></section>
+  <section><h2 id="reference-title">参考版本</h2><div id="reference"></div><nav id="source-links"></nav></section>
+</div>
+<script>
+const topics=/* DATA */;
+const base="https://lessonworld.fly.dev";
+const alternatives=[
+  ["original","LessonWorld 原课例","lesson"],
+  ["notebooklm","NotebookLM","video"],["paper2video","Paper2Video","video"],
+  ["manimator","Manimator（静音）","video"],["code2video","Code2Video（静音）","video"],
+  ["pptagent","PPTAgent","slides"],["eduvisagent","EduVisAgent","page"],
+];
+const topic=document.getElementById("topic"),version=document.getElementById("version"),local=document.getElementById("local");
+const container=document.getElementById("reference"),links=document.getElementById("source-links");
+function button(text,fn){const element=document.createElement("button");element.textContent=text;element.onclick=fn;return element;}
+function link(label,href){const element=document.createElement("a");element.href=href;element.textContent=label;element.target="_blank";element.rel="noopener";return element;}
+for (const item of topics) topic.add(new Option(item.title,item.id));
+const requested=new URLSearchParams(location.search).get("topic");
+if (topics.some(item=>item.id===requested)) topic.value=requested;
+function refresh(){
+  const current=topics.find(item=>item.id===topic.value);
+  const available=alternatives.filter(([id])=>id==="original"||current.has[id]);
+  version.replaceChildren(...available.map(([id,name])=>new Option(name,id)));
+  local.src="./"+current.id+"/index.html";
+  show();
+}
+function show(){
+  const current=topics.find(item=>item.id===topic.value);
+  const [id,name,kind]=alternatives.find(row=>row[0]===version.value);
+  document.getElementById("reference-title").textContent=name;
+  container.replaceChildren();
+  links.replaceChildren(link("官网教材插图",base+"/inputs/"+current.id+".png"));
+  const folder=base+"/baselines/"+current.id+"/";
+  const start=button("加载公开参考版本",()=>{
+    container.replaceChildren();
+    if(kind==="slides"){
+      let position=1;
+      const picture=document.createElement("img");
+      const counter=document.createElement("output");
+      const previous=button("上一页",()=>seek(position-1)),next=button("下一页",()=>seek(position+1));
+      const pager=document.createElement("div");pager.className="pager";pager.append(previous,counter,next);
+      const seek=page=>{
+        position=Math.max(1,Math.min(current.slides,page));
+        picture.src=folder+"pptagent/slide-"+position+".png";
+        picture.alt="幻灯片 "+position;
+        counter.textContent=position+" / "+current.slides;
+        previous.disabled=position===1; next.disabled=position===current.slides;
+      };
+      container.append(picture,pager);seek(1);
+    }else if(kind==="video"){
+      const video=document.createElement("video");video.controls=true;video.preload="metadata";
+      video.src=folder+id+".mp4";container.append(video);links.append(link("打开原视频",video.src));
+      if(id==="manimator"||id==="code2video") links.append(link("旁白文字",folder+id+".txt"));
+    }else{
+      const frame=document.createElement("iframe");
+      frame.title=name;
+      frame.setAttribute("sandbox","allow-scripts allow-same-origin");
+      frame.src=kind==="lesson"?base+"/lessons/"+current.id+"/index.html":folder+"eduvisagent/index.html";
+      container.append(frame);links.append(link("在新窗口打开",frame.src));
+    }
+  });
+  container.append(start);
+}
+topic.addEventListener("change",refresh);
+version.addEventListener("change",show);
+refresh();
+</script></html>

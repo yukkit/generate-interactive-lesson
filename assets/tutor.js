@@ -39,6 +39,7 @@ function mountTutor({ lesson, labels, observation, apply }) {
     };
     window.parent.postMessage({
       type: "lesson-tutor-request",
+      protocol: TUTOR_PROTOCOL,
       id,
       language: lesson.language,
       lessonId: lesson.id,
@@ -62,11 +63,20 @@ function mountTutor({ lesson, labels, observation, apply }) {
       response.textContent = labels.unavailable;
       return;
     }
-    response.textContent = text;
-    refused = (commands ?? []).flatMap(command => {
-      const failure = apply(command, response);
-      return failure ? [{ type: String(command?.type).slice(0, 40), reason: failure }] : [];
-    });
+    const turn = apply(commands ?? []);
+    refused = turn.refusal ? [turn.refusal] : [];
+    response.textContent = turn.refusal ? labels.actionRefused ?? labels.unavailable : text;
+    for (const message of turn.messages ?? []) {
+      const line = document.createElement("span");
+      line.className = "tutor-explanation";
+      if (message.title) {
+        const title = document.createElement("strong");
+        title.textContent = message.title;
+        line.append(title, " ");
+      }
+      line.append(message.text);
+      response.append(line);
+    }
   });
 
   return () => {

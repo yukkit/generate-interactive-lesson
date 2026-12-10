@@ -1,0 +1,109 @@
+<style>
+  :root { color: #e5edf3; background: #162630; font: 14px system-ui,sans-serif; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: minmax(0,1fr) auto; }
+  svg { height: 100%; width: 100%; }
+  #eyepiece[tabindex="0"] { cursor: grab; touch-action: none; }
+  #eyepiece:focus-visible path { stroke: #f3de91; stroke-width: 2.5; }
+  .values { display:flex; justify-content: space-around; flex-wrap: wrap; gap: 5px 12px; padding: .25rem .5rem .9rem; }
+  output { color: #ffd987; font-weight: 700; }
+</style>
+<svg id="scope" viewBox="0 0 520 300" role="group" aria-label="伽利略望远镜的光路">
+  <defs>
+    <linearGradient id="glass"><stop stop-color="#59aac0"/><stop offset="1" stop-color="#294d70"/></linearGradient>
+    <pattern id="ticks" width="13" height="10" patternUnits="userSpaceOnUse"><path d="M1 0V7" stroke="#94b3c2"/></pattern>
+  </defs>
+  <path d="M20 142H501" stroke="#73909d" stroke-dasharray="5 8"/>
+  <rect x="25" y="235" width="470" height="17" rx="4" fill="#36515d"/>
+  <rect x="30" y="241" width="460" height="10" fill="url(#ticks)" opacity=".65"/>
+  <g id="rays" fill="none" stroke="#f6ce6d" stroke-width="2.4"></g>
+  <path id="objective" d="M139 67Q118 142 139 218Q160 142 139 67Z" fill="url(#glass)" fill-opacity=".55" stroke="#96dce8" stroke-width="2"/>
+  <text x="116" y="273" fill="#e2eaf0" font-size="17">物镜</text>
+  <g id="eyepiece" data-lesson-control="separation" role="slider" tabindex="0" aria-label="可移动的目镜" aria-valuemin="45" aria-valuemax="110">
+    <rect x="-28" y="82" width="56" height="172" fill="transparent"/>
+    <path d="M-14 84H14Q3 142 14 200H-14Q-3 142-14 84Z" fill="url(#glass)" fill-opacity=".66" stroke="#90d4de" stroke-width="2"/>
+    <rect x="-29" y="223" width="58" height="17" rx="5" fill="#506d7a" stroke="#9cb4bf"/>
+    <text x="-19" y="272" fill="#eaf0f5" font-size="17" pointer-events="none">目镜</text>
+  </g>
+  <path d="M77 68H141" stroke="#eed081" stroke-width="1.2"/>
+  <text x="26" y="50" fill="#f6e1a0" font-size="17">远处物体的平行光</text>
+</svg>
+<div class="values"><span>镜间距 <output id="distance"></output></span><span>边缘光线出射角 <output id="angle"></output></span></div>
+<script>
+  const get = id => document.getElementById(id);
+  const svg = get("scope");
+  const eye = get("eyepiece");
+  const paths = [-21, 0, 21].map(height => {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    get("rays").append(path);
+    return { height, path };
+  });
+  let pose = { values: { separation: 55 }, highlight: [], interactive: ["separation"] };
+  let drag;
+  const separation = () => pose.values.separation;
+  function render() {
+    const spacing = separation();
+    const eyeX = 139 + 2.5 * spacing;
+    eye.setAttribute("transform", `translate(${eyeX} 0)`);
+    eye.setAttribute("aria-valuenow", spacing);
+    eye.setAttribute("aria-valuetext", spacing + " 毫米");
+    const objective = get("objective");
+    objective.setAttribute("stroke", pose.highlight.includes("objective") ? "#f9dc8c" : "#96dce8");
+    eye.firstElementChild.nextElementSibling.setAttribute("stroke", pose.highlight.includes("eyepiece") ? "#f9dc8c" : "#90d4de");
+    let edge = 0;
+    for (const { height, path } of paths) {
+      const atEye = height * (1 - spacing / 120);
+      const slope = -height / 120 + atEye / 45;
+      const exit = atEye + (500 - eyeX) / 2.5 * slope;
+      path.setAttribute("d", `M24 ${142-height}H139L${eyeX} ${142-atEye}L500 ${142-exit}`);
+      edge = Math.max(edge, Math.abs(slope));
+    }
+    get("distance").value = spacing + " mm";
+    get("angle").value = (Math.atan(edge) * 180 / Math.PI).toFixed(2) + "°";
+  }
+  function commit() {
+    parent.postMessage({ type: "lesson-figure-control", epoch: pose.epoch, control: "separation", value: separation() }, "*");
+  }
+  function x(event) {
+    return new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse()).x;
+  }
+  function set(distance) {
+    pose.values.separation = Math.max(45, Math.min(110, Math.round(distance)));
+    render();
+  }
+  eye.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || drag) return;
+    eye.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, at: x(event), epoch: pose.epoch, initial: separation() };
+  });
+  eye.addEventListener("pointermove", event => {
+    if (event.pointerId === drag?.id && pose.epoch === drag.epoch) set(drag.initial + (x(event) - drag.at) / 2.5);
+  });
+  eye.addEventListener("pointerup", event => {
+    if (event.pointerId !== drag?.id) return;
+    if (pose.epoch === drag.epoch) {
+      set(drag.initial + (x(event) - drag.at) / 2.5);
+      commit();
+    }
+    drag = undefined;
+  });
+  eye.addEventListener("lostpointercapture", event => {
+    if (event.pointerId !== drag?.id) return;
+    if (pose.epoch === drag.epoch) set(drag.initial);
+    drag = undefined;
+  });
+  eye.addEventListener("keydown", event => {
+    if (eye.tabIndex < 0 || !["ArrowRight", "ArrowLeft"].includes(event.key)) return;
+    event.preventDefault();
+    set(separation() + (event.key === "ArrowRight" ? 1 : -1));
+    commit();
+  });
+  window.addEventListener("message", event => {
+    if (event.source !== parent || event.data?.type !== "lesson-figure-state") return;
+    pose = event.data;
+    eye.tabIndex = pose.interactive.includes("separation") ? 0 : -1;
+    eye.style.pointerEvents = eye.tabIndex === 0 ? "" : "none";
+    eye.setAttribute("aria-disabled", String(eye.tabIndex < 0));
+    render();
+  });
+  render();
+</script>

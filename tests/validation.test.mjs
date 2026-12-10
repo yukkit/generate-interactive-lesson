@@ -13,10 +13,24 @@ const input = async (example, file) => JSON.parse(await readFile(new URL(`../exa
 const build = fileURLToPath(new URL("../scripts/build.mjs", import.meta.url));
 
 test("authored fixtures satisfy their plan and figure contracts", async () => {
-  for (const example of ["triangle", "lever", "double-slit"]) {
+  for (const example of ["triangle", "lever", "double-slit", "cross-product", "telescope"]) {
     const plan = await input(example, "plan");
     validateContent(validatePlan(plan), await input(example, "content"));
   }
+});
+
+test("an open-ended lab can finish without a quiz or progress gate", async () => {
+  const plan = await input("telescope", "plan");
+  const content = await input("telescope", "content");
+  const [focus, , , , finish] = plan.acts[0].beats;
+  delete focus.goal;
+  delete content.beats.focus.goalGestures;
+  focus.next = finish.id;
+  plan.acts[0].beats = [focus, finish];
+  content.beats = { focus: content.beats.focus, finish: content.beats.finish };
+  validateContent(validatePlan(plan), content);
+  const { replay } = inspectLesson(assemble(plan, content), plan);
+  assert.deepEqual(replay, [{ type: "advance" }]);
 });
 
 test("calculated goals require a playable sample that reaches the target", async () => {
@@ -115,4 +129,8 @@ test("cohesion checks preserve mathematical signs", async () => {
   content.beats.intro.text = "Compute the exact numerical value of 6!";
   content.beats.remediation.text = "Compute the exact numerical value of 6";
   assert.ok(!inspectLesson(assemble(plan, content), plan).issues.some(issue => issue.code === "REPEATED_LINE"));
+  content.beats.remediation.text = content.beats.intro.text;
+  const { issues, replay } = inspectLesson(assemble(plan, content), plan);
+  assert.equal(issues.find(issue => issue.code === "REPEATED_LINE")?.severity, "warning");
+  assert.ok(replay);
 });

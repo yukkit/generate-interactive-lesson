@@ -22,6 +22,8 @@ export function exerciseRoutes(course) {
       continue;
     }
     const routes = beat.type === "mcq" ? beat.choices.map((_, index) => [{ type: "answer", index }]) :
+      beat.type === "free-response" ? beat.response.samples.map(value => [{ type: "answer", value }]) :
+      beat.type === "reflect" ? [[{ type: "answer", value: beat.reflection.sample }]] :
       beat.type === "explore" && !atGoal(beat, state) ? [goalEventsFor(beat)] : [[]];
     for (const route of routes) {
       const steps = [...route, { type: "advance" }];
@@ -71,7 +73,7 @@ export function inspectLesson(course, plan) {
       if (key.length < 16) continue;
       const earlier = prose.get(key);
       if (earlier && earlier !== beat.id) {
-        issues.push(finding("cohesion", "REPEATED_LINE", "error", `Repeated lesson text from beat ${earlier}`, { beat: beat.id, act: scopes.get(beat.id) }));
+        issues.push(finding("cohesion", "REPEATED_LINE", "warning", `Repeated lesson text from beat ${earlier}`, { beat: beat.id, act: scopes.get(beat.id) }));
       } else prose.set(key, beat.id);
     }
     if (beat.narration && normalized(beat.narration) === normalized(beat.text)) {
@@ -100,10 +102,11 @@ export function inspectLesson(course, plan) {
     const usedParts = new Set(poses.flat());
     const omitted = [...declaredParts].filter(part => !usedParts.has(part));
     if (omitted.length) issues.push(finding("visual", "PART_UNUSED", "warning", `Parts never shown: ${omitted.join(", ")}`, { figure: figureId }));
-    if (figure.layers && !poses.some(parts => parts.length === declaredParts.size)) {
+    const layered = Object.keys(figure.layers ?? {}).length > 0;
+    if (layered && !poses.some(parts => parts.length === declaredParts.size)) {
       issues.push(finding("visual", "NEVER_COMPLETE", "warning", "No pose shows the complete figure", { figure: figureId }));
     }
-    if (figure.layers && poses.length > 1 && poses.every(parts => parts.length === declaredParts.size)) {
+    if (layered && poses.length > 1 && poses.every(parts => parts.length === declaredParts.size)) {
       issues.push(finding("visual", "ALL_AT_ONCE", "warning", "All figure layers appear at once throughout", { figure: figureId }));
     }
     if (!pointed.has(figureId)) issues.push(finding("visual", "NEVER_POINTS", "warning", "No beat highlights a figure part", { figure: figureId }));

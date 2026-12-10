@@ -14,7 +14,7 @@ const localAsset = name => readFile(new URL("../assets/" + name, import.meta.url
 const readJson = async path => JSON.parse(await readFile(path, "utf8"));
 const scriptJson = value => JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 
-async function readCourseAsset(root, path, output) {
+export async function readCourseAsset(root, path, output) {
   if (isAbsolute(path)) throw new Error(`Course asset must use a relative path: ${path}`);
   const source = await realpath(resolve(root, path));
   const local = relative(root, source);
@@ -42,8 +42,11 @@ export async function renderLessonDocument(course, { root, previousOutput, audit
     const url = new URL(tutorOrigin);
     if (!["https:", "http:"].includes(url.protocol) || url.origin !== tutorOrigin) throw new Error("Tutor origin must be a complete HTTP origin");
   }
-  const [shell, style, runtime, player, tutor] = await Promise.all([
-    localAsset("player.html"), localAsset("player.css"), readFile(new URL("./runtime.mjs", import.meta.url), "utf8"),
+  const [shell, style, paths, protocol, runtime, player, tutor] = await Promise.all([
+    localAsset("player.html"), localAsset("player.css"),
+    readFile(new URL("./paths.mjs", import.meta.url), "utf8"),
+    readFile(new URL("./tutor-protocol.mjs", import.meta.url), "utf8"),
+    readFile(new URL("./runtime.mjs", import.meta.url), "utf8"),
     localAsset("player.js"), localAsset("tutor.js"),
   ]);
   for (const figure of Object.values(course.figures)) {
@@ -63,7 +66,9 @@ export async function renderLessonDocument(course, { root, previousOutput, audit
   const replacements = {
     CSS: style,
     DATA: scriptJson({ ...course, revision, audit, tutorOrigin }),
-    PLAYER: [evaluateExpression.toString(), runtime.replace(/^import .*;\n/gm, "").replace(/^export /gm, ""), tutor, player].join("\n"),
+    PLAYER: [evaluateExpression.toString(),
+      ...[paths, protocol, runtime].map(source => source.replace(/^import .*;\n/gm, "").replace(/^export /gm, "")),
+      tutor, player].join("\n"),
   };
   return { course, html: shell.replace(/<!-- (CSS|DATA|PLAYER) -->/g, (_, key) => replacements[key]) };
 }

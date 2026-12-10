@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "public-p14",
+  "title": "扩散 U-Net 如何保留空间细节",
+  "summary": "编码器把空间信息逐级压缩，解码器再把它展开。跳接让对应尺度的细节绕过瓶颈。",
+  "language": "zh-Hans",
+  "start": "observe",
+  "objectives": [
+    {
+      "id": "concept",
+      "text": "时间嵌入给各层提供噪声阶段的条件；同尺度跳接给解码器补回局部细节。两者承担不同角色。"
+    }
+  ],
+  "sourceUnitIds": [
+    "source-p14"
+  ],
+  "acts": [
+    {
+      "id": "lesson",
+      "objectiveIds": [
+        "concept"
+      ],
+      "sourceUnitIds": [
+        "source-p14"
+      ],
+      "beats": [
+        {
+          "id": "observe",
+          "type": "explain",
+          "next": "lab",
+          "intent": "形成观察预期"
+        },
+        {
+          "id": "lab",
+          "type": "explore",
+          "next": "checkpoint",
+          "intent": "操作模型并用读数比较"
+        },
+        {
+          "id": "checkpoint",
+          "type": "mcq",
+          "next": "recap",
+          "onWrong": "hint",
+          "grants": [
+            "concept"
+          ],
+          "intent": "检验关键推论"
+        },
+        {
+          "id": "hint",
+          "type": "explain",
+          "next": "checkpoint",
+          "intent": "针对错误给出观察线索"
+        },
+        {
+          "id": "recap",
+          "type": "end",
+          "intent": "概括可迁移的关系"
+        }
+      ]
+    }
+  ]
+}

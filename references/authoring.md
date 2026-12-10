@@ -1,6 +1,6 @@
 # Interactive lesson authoring
 
-The workflow follows [LessonWorld §§3.1–3.2](https://lessonworld.fly.dev/paper.pdf#page=4) and [Appendix D](https://lessonworld.fly.dev/paper.pdf#page=22). The included TypeScript DSL and browser engine are independent implementations. The portable lesson includes authored help and optional prerecorded audio. See [pipeline and platform integration](pipeline.md) for automated stages and the host tutor bridge.
+The workflow follows [LessonWorld §§3.1–3.2](https://lessonworld.fly.dev/paper.pdf#page=4) and [Appendix D](https://lessonworld.fly.dev/paper.pdf#page=22). The included TypeScript DSL and browser engine are independent implementations. The portable lesson includes authored help and optional prerecorded audio. See [local tools and platform integration](pipeline.md) for verification, the teacher editor, and the host tutor bridge.
 
 ## Build
 
@@ -11,7 +11,7 @@ node scripts/build.mjs plan /path/to/plan.json
 node scripts/build.mjs build /path/to/plan.json /path/to/content.json /path/to/lesson.html
 ```
 
-`examples/triangle/`, `examples/lever/`, and `examples/double-slit/` contain complete inputs. They use the same compiler and player. Keep content and its media in the same directory or descendant directories. Export to a distinct file so the independent figure remains editable. A failed build preserves the prior HTML. The compiler merges plain data through the constructors in `scripts/lesson.ts`.
+`examples/` contains complete inputs, including a double-slit bench, a movable telescope lens, and vectors whose endpoints the learner can drag. They use the same compiler and player. Keep content and its media in the same directory or descendant directories. Export to a distinct file so the independent figure remains editable. A failed build preserves the prior HTML. The compiler merges plain data through the constructors in `scripts/lesson.ts`.
 
 ## Plan
 
@@ -24,8 +24,24 @@ Each beat has `id`, `type`, and a short `intent`. The starting beat and transiti
 | `explain` | `next`, optional `autoAdvance: "audio"` | Display prose and advance on Continue or when supplied narration ends. |
 | `explore` | `next`, optional `goal` | Update the figure on controlled input. A goal gates Continue. Without a goal, learners can continue at any time. |
 | `mcq` | `next`, `onWrong`, optional `grants` and `misconceptions` mapping ids to detour targets | Show selected feedback. A correct response grants the listed skill ids and advances. The wrong path leads back to this question. |
+| `free-response` | `next`, `onWrong`, optional `grants` | Accept a written answer. Show feedback according to an authored text answer or numeric interval. |
+| `reflect` | `next` | Accept a written interpretation or argument and show guidance for self-review. The learner then continues. |
 | `branch` | `skill` or `misconception`, `ifMet`, `ifMissing` | Send the learner to a visible beat based on an earned skill or a recorded error. |
 | `end` | | Show a summary and offer a restart. |
+
+Add `visual` to a visible beat when the figure has a teaching purpose worth specifying. Describe what students should see, do, or compare. Across beats, reveal a new relationship, hold a quantity fixed, or show the same result in a different representation when that helps. The beat needs a figure when a visual purpose is planned.
+
+The planner can set `readingChecks` on an `explore` beat with an HTML figure. Each check names a reading, the settings to apply to this beat's controls, and a closed interval computed from the source or concept. Other controls keep their defaults. These checks verify the figure and do not gate learners. Set them before writing the figure.
+
+```json
+[
+  {"reading": "area", "settings": {"angle": 90}, "between": [1, 1]},
+  {"reading": "area", "settings": {"angle": -90}, "between": [1, 1]},
+  {"reading": "vertical", "settings": {"angle": -90}, "between": [-1, -1]}
+]
+```
+
+Mark one visible numeric DOM or SVG node per reading with a matching `data-lesson-reading` attribute. Keep units and labels in adjacent nodes. The browser checks the displayed number at each setting on desktop and phone widths. The optional figure scaffold acknowledges the rendered settings. An independent HTML figure can do the same after drawing by setting `element.dataset.lessonReadingState = JSON.stringify([pose.epoch, pose.values])`. Review the drawing for geometric accuracy and alignment with the teaching intent.
 
 A goal uses `{control, equals}` for an exact value, `{control, between:[min,max]}` for an inclusive slider range, or `{all:[...]}` for several distinct controls.
 
@@ -42,17 +58,21 @@ To accept any settings that produce a desired result, define a calculated goal. 
 
 Variable names use letters and bind to range controls on that beat. Expressions support ordinary arithmetic, parentheses, powers, `pi`, and `sin`, `cos`, `tan`, `sqrt`, `abs`, `exp`, and `log`. The inclusive interval allows for measurement precision. The sample supplies a playable value for each bound control so verification can reach the goal. At playback the gate checks the result for the learner's own settings. When designing a multi-solution challenge, test at least two successful settings and an unsuccessful one.
 
-The engine validates a reachable ending and requires at least one explanation, one exploration with an operation goal, and one single-choice checkpoint. Wrong-answer paths must return to their checkpoint. Planning owns edges, skill grants, and goal values.
+The engine validates a teaching beat and reachable ending. Use explanation alone when it suits the material. Add exploration, gated challenges, graded checkpoints, and written reflection where each supports an objective. Wrong-answer paths must return to their checkpoint. Planning owns transitions, skill grants, and goal values.
 
 ## Content
 
 Use top-level `beats`, `figures`, and `tutor`. The last field contains `{ brief, fallback }`. Write a subject-matter brief with established facts, what the diagrams can show, and the limits of the lesson. Write the fallback as short actionable help. A beat's `hint` overrides the fallback while that beat is displayed.
 
-Key `beats` by id. For each visible beat supply `title` and `text`, and optionally `hint`, `figure`, `narration`, `audio`, and `cues`. Plain text preserves line breaks. For `mcq`, write `choices` with `{ label, correct, feedback }` for each choice and exactly one correct answer. Wrong choices may add a declared `misconception` id. For `explore`, declare one or more `controls`:
+Key `beats` by id. For each visible beat supply `title` and `text`, and optionally `hint`, `figure`, `narration`, `audio`, and `cues`. Set `layout: "wide"` when the diagram or apparatus needs the full lesson width. Use short instructions above it so the learner can reach the controls quickly. Plain text preserves line breaks. For `mcq`, write `choices` with `{ label, correct, feedback }` for each choice and exactly one correct answer. Wrong choices may add a declared `misconception` id. For `explore`, declare one or more `controls`:
 
 - Range uses `{ id, label, type: "range", min, max, step, initial, unit? }`.
 - Toggle uses `{ id, label, type: "toggle", initial }`. Its initial and goal values are booleans.
 - Text uses `{ id, label, type: "text", initial, maxLength?, samples? }`. Select uses `{ id, label, type: "select", initial, options: [{ value, label }] }`. Use an HTML figure for either, for example a curve that reacts to a typed expression. Supply valid alternate text in `samples` so browser verification can exercise free-form controls without guessing what belongs in the input.
+
+For `free-response`, supply a `response` with a localized input `label`, `correctFeedback`, `wrongFeedback`, and two string `samples`, one correct and one incorrect. Use `between: [min, max]` for an inclusive numeric answer or `values: ["answer", "equivalent answer"]` for short text. Numeric input accepts a decimal point or comma and optional scientific notation. Put the units in the input label.
+
+For `reflect`, supply `reflection: { label, review, sample }`. Write review criteria or a worked example the learner can use on their own response. The sample drives verification and stays out of the learner's interface. A response can span several lines and contain up to 2,000 characters.
 
 A beat's `figure` selects `{ id, scene, values?, highlight?, layers? }`. Use `values` for controls fixed in this beat. Student controls get defaults from their own `initial` fields. `highlight` lists named parts visible in the selected scene. Optional local `.mp3`, `.wav`, `.ogg`, or `.m4a` narration can use increasing `{ at, highlight?, scene?, layers?, anchor? }` cues, with `at` in seconds. When an anchor is supplied it must appear in the narration text. Confirm cue alignment using the actual recording.
 
@@ -62,10 +82,24 @@ Each figure has an accessible `title`. Interactive figures can declare `layers` 
 
 - **Image.** `{ kind: "image", title, file }` embeds a local raster image or SVG. A beat's pose uses `{ id }`. Use this for a reference figure without controls.
 - **Declarative SVG.** `{ kind: "svg", title, controls, scenes, viewBox, parts }`. `controls` lists control ids, `scenes` maps scene ids to visible part ids, and `viewBox` is `[x, y, width, height]`. Parts have `id`, `type`, `tone` (`ink`, `accent`, or `muted`), and the shape fields shown in the triangle example. Supported parts are line, rect, circle, polygon, and text. A coordinate can be a number or `{ control, scale?, offset? }`. Toggles evaluate to 0/1 in bindings.
-- **Independent HTML.** `{ kind: "html", title, controls, scenes, file }`. Supply a UTF-8, self-contained HTML file. The player renders it in its own sandboxed iframe. An embedding host must allow an about:srcdoc child for this figure mode. Standalone playback already permits it. Network access, form submissions, and external navigation are outside the figure contract. Include inline code and styles, and embed local visual assets. On a message from `window.parent` with `type: "lesson-figure-state"`, render from `{ scene, values, parts, layers, highlight }`. Treat these as the full current pose, including after going back or restarting. Match `scenes` to what the page actually draws. The player owns slider input and progression. See `examples/lever/lever.html`.
+- **Independent HTML.** `{ kind: "html", title, controls, scenes, file }`. Supply a UTF-8, self-contained HTML file. The player renders it in its own sandboxed iframe. An embedding host must allow an about:srcdoc child for this figure mode. Standalone playback already permits it. Network access, form submissions, and external navigation are outside the figure contract. Include inline code and styles, and embed local visual assets. On a message from `window.parent` with `type: "lesson-figure-state"`, render from `{ scene, values, parts, layers, highlight }`. Treat these as the full current pose, including after going back or restarting. Match `scenes` to what the page actually draws. See `examples/lever/lever.html` for a figure driven by player controls.
+
+For a smaller HTML figure draft, use `figureDocument("2d", body, code)` or `figureDocument("3d", body, code)` from `scripts/figure.mjs`. Supply an HTML fragment and a script defining `render(state, api)`. The scaffold handles the state message and provides `api.stage`, `api.svg`, `api.evaluate` for numeric expressions, and `api.project` for the 3D mode. To check a figure before writing the full lesson, call `verifyFigureDrafts(figures, blueprint, { root, language })` from `scripts/browser.mjs`. In the blueprint, give each figure a `probes` map from scene names to fixed control values for preview.
+
+### Figure gestures
+
+Give a control a `gesture` when its input is part of an HTML figure. The player omits its own control and checks the values received from the figure against the same type, range, and goal. The figure owns event handling and presentation.
+
+1. Put `data-lesson-control="CONTROL_ID"` on the handle students actually use. In the pose, `interactive` lists which handles accept input on this beat.
+2. Use `api.change(id, value, pose.epoch)` with the figure scaffold. For independent HTML, send `parent.postMessage({type: "lesson-figure-control", epoch: pose.epoch, control: id, value}, "*")`. The epoch identifies the visit. Capture it at the start of a gesture, especially when the handle uses pointer capture or asynchronous work. Render previews locally and commit once per completed drag.
+3. Declare a representative gesture on the control for the browser verifier. The options are `{type: "click"}`, `{type: "hover"}`, `{type: "drag", by: [x, y]}` (offset as fractions of the frame), `{type: "press", key: "ArrowRight"}`, and `{type: "fill", value: "2*x"}`. Pick an action that changes the control from its initial value. Maintain a keyboard path to equivalent interactions.
+
+See [the double-slit experiment](../examples/double-slit/content.json) for a real screen and slit clamp that students drag. The verifier checks the gesture at both supported viewport sizes and fails when the course receives no valid change. For a gated beat, it also tries the goal on the live UI. If the representative gestures alone do not reach the goal, add `goalGestures: [{control, gesture}]` to the beat's content with the steps that do.
 
 ## Browser review
 
-Open the exported file directly or serve it on a temporary local origin. Inspect the initial, extreme, and goal poses. Verify that a below-target control leaves Continue disabled, hitting the target enables it, and moving away disables it again. Follow one wrong choice through remediation, then a correct answer through the completion path. For skill branches, check both arms. Test keyboard controls, narrow width, and any cue-driven highlight. If the prose names a figure part, confirm that it is visible in the corresponding pose. Back and restart restore coherent state. The player remembers progress where browser storage is available.
+Open the exported file directly or serve it on a temporary local origin. Inspect the initial, extreme, and goal poses. When present, check the gate on either side of its target, a graded checkpoint's remediation path, and the guidance shown after submitting a reflection. For skill branches, check both arms. Test keyboard controls, narrow width, and any cue-driven highlight. If the prose names a figure part, confirm that it is visible in the corresponding pose. Back and restart restore coherent state. The player remembers progress where browser storage is available.
 
 To repair a late problem, keep the last working HTML, edit the owning beat or figure, rebuild, and repeat the affected routes. Publish the final file only after it passes. The browser checks establish behavior and layout. Check educational accuracy directly against the source material.
+
+Run `node scripts/benchmark.mjs` to check all bundled examples, or pass lesson directories as arguments to check a chosen set. The JSON report records gesture coverage, replay reachability, and findings per lesson. It is a local behavioral benchmark. For LessonBench-style comparisons, use the same source and interaction specification for every system, randomize candidate order, and separate automated behavior from ratings of fidelity and teaching quality. See [LessonWorld §4 and Appendices B–C](https://lessonworld.fly.dev/paper.pdf#page=5).

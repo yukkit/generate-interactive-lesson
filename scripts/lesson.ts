@@ -1,8 +1,12 @@
-export type Control =
+type ControlGesture = { type: "click" } | { type: "drag"; by: [number, number] } |
+  { type: "fill" | "choose"; value: string } | { type: "press"; key: string } | { type: "hover" };
+
+export type Control = { gesture?: ControlGesture } & (
   | { id: string; label: string; type: "range"; min: number; max: number; step: number; initial: number; unit?: string }
   | { id: string; label: string; type: "toggle"; initial: boolean }
-  | { id: string; label: string; type: "text"; initial: string; maxLength?: number; samples?: string[] }
-  | { id: string; label: string; type: "select"; initial: string; options: {value: string; label: string}[] };
+  | { id: string; label: string; type: "text"; initial: string; maxLength?: number; samples?: string[]; editor?: boolean }
+  | { id: string; label: string; type: "select"; initial: string; options: {value: string; label: string}[] }
+);
 
 export type GoalCondition = { control: string } & (
   | { equals: number | boolean | string; between?: never }
@@ -15,6 +19,9 @@ export type Goal = GoalCondition | { all: GoalCondition[] } | {
   sample: Record<string, number>;
 };
 export type Choice = { label: string; correct: boolean; feedback: string; misconception?: string };
+export type Response = { label: string; correctFeedback: string; wrongFeedback: string; samples: [string, string] } &
+  ({ values: string[] } | { between: [number, number] });
+export type Reflection = { label: string; review: string; sample: string };
 export type Cue = { at: number; highlight?: string[]; anchor?: string; scene?: string; layers?: Record<string, boolean> };
 export type Value = number | { control: string; scale?: number; offset?: number };
 export type Shape =
@@ -37,18 +44,23 @@ export type BeatText = {
   text: string;
   hint?: string;
   figure?: FigurePose;
+  layout?: "wide";
   audio?: string;
   narration?: string;
+  captions?: { start: number; end: number; text: string }[];
   cues?: Cue[];
 };
 
-type BeatBase = { id: string; intent: string };
+type BeatBase = { id: string; intent: string; visual?: string };
+export type ReadingCheck = { reading: string; settings: Record<string, number | string | boolean>; between: [number, number] };
 export type Explain = BeatBase & { type: "explain"; next: string; autoAdvance?: "audio" };
-export type Explore = BeatBase & { type: "explore"; next: string; goal?: Goal };
+export type Explore = BeatBase & { type: "explore"; next: string; goal?: Goal; readingChecks?: ReadingCheck[] };
 export type Question = BeatBase & { type: "mcq"; next: string; onWrong: string; grants?: string[]; misconceptions?: Record<string, string> };
+export type FreeResponse = BeatBase & { type: "free-response"; next: string; onWrong: string; grants?: string[] };
+export type Reflect = BeatBase & { type: "reflect"; next: string };
 export type Branch = BeatBase & { type: "branch"; ifMet: string; ifMissing: string } & ({ skill: string; misconception?: never } | { skill?: never; misconception: string });
 export type End = BeatBase & { type: "end" };
-export type BeatPlan = Explain | Explore | Question | Branch | End;
+export type BeatPlan = Explain | Explore | Question | FreeResponse | Reflect | Branch | End;
 
 export type Plan = {
   version: 1;
@@ -62,21 +74,31 @@ export type Plan = {
   acts: { id: string; objectiveIds: string[]; sourceUnitIds?: string[]; beats: BeatPlan[] }[];
 };
 
-export type BeatContent = BeatText & { controls?: Control[]; choices?: Choice[] };
+export type BeatContent = BeatText & {
+  controls?: Control[];
+  goalGestures?: { control: string; gesture: ControlGesture }[];
+  choices?: Choice[];
+  response?: Response;
+  reflection?: Reflection;
+};
 export type Content = { labels?: Record<string, string>; beats: Record<string, BeatContent>; figures: Record<string, Figure>; tutor: { brief: string; fallback: string } };
 
 export const explain = (beat: Omit<Explain, "type">, text: BeatText) => ({ ...beat, ...text, type: "explain" as const });
-export const explorable = (beat: Omit<Explore, "type">, text: BeatText & { controls: Control[] }) => ({ ...beat, ...text, type: "explore" as const });
+export const explorable = (beat: Omit<Explore, "type">, text: BeatContent & { controls: Control[] }) => ({ ...beat, ...text, type: "explore" as const });
 export const mcq = (beat: Omit<Question, "type">, text: BeatText & { choices: Choice[] }) => ({ ...beat, ...text, type: "mcq" as const });
+export const freeResponse = (beat: Omit<FreeResponse, "type">, text: BeatText & { response: Response }) => ({ ...beat, ...text, type: "free-response" as const });
+export const reflect = (beat: Omit<Reflect, "type">, text: BeatText & { reflection: Reflection }) => ({ ...beat, ...text, type: "reflect" as const });
 export const branch = (beat: Branch) => ({ ...beat, type: "branch" as const });
 export const finish = (beat: Omit<End, "type">, text: BeatText) => ({ ...beat, ...text, type: "end" as const });
-export type Beat = ReturnType<typeof explain | typeof explorable | typeof mcq | typeof branch | typeof finish>;
+export type Beat = ReturnType<typeof explain | typeof explorable | typeof mcq | typeof freeResponse | typeof reflect | typeof branch | typeof finish>;
 
 export function nextTargets(beat: BeatPlan): string[] {
   switch (beat.type) {
     case "explain":
-    case "explore": return [beat.next];
+    case "explore":
+    case "reflect": return [beat.next];
     case "mcq": return [beat.next, beat.onWrong, ...Object.values(beat.misconceptions ?? {})];
+    case "free-response": return [beat.next, beat.onWrong];
     case "branch": return [beat.ifMet, beat.ifMissing];
     case "end": return [];
   }
@@ -90,6 +112,8 @@ export function assemble(plan: Plan, content: Content) {
       case "explain": return explain(beat, text);
       case "explore": return explorable(beat, { ...text, controls: text.controls! });
       case "mcq": return mcq(beat, { ...text, choices: text.choices! });
+      case "free-response": return freeResponse(beat, { ...text, response: text.response! });
+      case "reflect": return reflect(beat, { ...text, reflection: text.reflection! });
       case "end": return finish(beat, text);
     }
   });
