@@ -7,15 +7,17 @@ description: Turn a teaching goal, problem, textbook page, handout, figure, or l
 
 ## Plan the teaching content
 
-Read the material and identify what the learner needs to notice, do, or explain. Choose the activities, sequence, pacing, and feedback that serve that outcome and the teacher's brief.
+Read the material and identify what the learner needs to notice, do, or explain. Take the subject, audience, and terminology from the materials and the teacher's brief. Choose the activities, sequence, pacing, and feedback that serve that outcome.
 
-Let learners act on the subject itself when useful. Make the apparatus, model, or representation visibly respond to their input. Give them a reason to try an action and a way to tell what changed.
+Let learners act on the subject itself when useful. Make the apparatus, model, or representation visibly respond to their input. Give them a reason to try an action and a way to tell what changed. A game can tie success to the target skill. A project can let learners build or revise an artifact across meaningful milestones.
 
 Choose graphics and controls to express the concept. Use the [simulation helpers and components](references/simulation.md) when their behavior fits what the learner needs to do. Build a custom scene or interaction directly when the material calls for it.
 
 When a concept needs several views, use each visual to answer a different question. Keep representations aligned as learners change the same quantity. For measurable results, work out a few source-backed expectations first and check the numbers the exported lesson actually shows.
 
-An explanation can stand on its own. A procedure might benefit from a worked example, an interpretation from comparing sources, and a relationship from changing a condition and observing the result. When an answer has a verifiable result, use a numerical tolerance or accepted equivalents where appropriate. For open interpretations, offer evidence-based criteria or examples for self-review.
+An explanation can stand on its own. A procedure might benefit from a worked example, an interpretation from comparing sources, and a relationship from changing a condition and observing the result.
+
+Use a locally verifiable correctness rule for scored checkpoints. Multiple-choice questions, numerical answers with a defined tolerance, and short answers with listed equivalents all qualify. Plan how a correct answer advances the lesson, what feedback a wrong answer gets, and how the learner returns to retry after any detour. An operation can gate progress on a known state or calculated result. Use evidence-based criteria or examples for self-review in open interpretations.
 
 Inspect the source figures, equations, tables, and labels where they carry meaning. Keep source images when the learner needs to read the original. Render pages or use OCR when a scanned PDF lacks readable text. If essential notation or evidence is still unreadable, identify the affected part before relying on it.
 
@@ -44,6 +46,8 @@ Package the code, media, and any chosen browser libraries in one HTML file that 
 Review the authored source first. Check factual content against the teaching material and check the code against the teaching and visual plan. Trace the learner's actions, state changes, and feedback. Check model logic, branch and reset behavior, and bundled dependencies where relevant. For a structured lesson, include the plan, content, and custom figure code.
 
 Once the source review passes, open the actual export offline in a browser. Try the learner's main path, including the key action or response, its feedback, and the ending. Check that the main activity and evidence remain easy to find and read at the intended viewing size. Check a narrow viewport and keyboard alternatives where relevant.
+
+When a checkpoint controls progression, try a wrong answer or unmet goal and a successful attempt. Verify that any remediation route returns learners to the checkpoint and that a successful attempt reaches the intended next step.
 
 For a simulation, [capture and inspect intermediate poses and assert visible readings](references/simulation.md#verify-the-export) whenever they convey the concept. Include the same checkpoints on a narrow viewport. Derive expected readings from the model or source and check the numbers the learner sees.
 

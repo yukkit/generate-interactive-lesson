@@ -43,6 +43,20 @@ The public index lists 20 topics. The observed inputs were the public index, 20 
 
 REA's static artifacts establish shipped resources and observed bindings. The scoped analysis excludes unrelated runtime/vendor code and cannot reveal the server tutor or private generation stages. Browser tests execute the implementation separately.
 
+## Portable authoring capabilities
+
+The Skill takes its subject and teaching goals from the input materials. The same authoring, verification, and playback tools serve different subjects and learner levels.
+
+| Practice | Where to use it |
+| --- | --- |
+| Plan from the source and review a lesson in independently editable sections | [Long-course source index and chapter review](long-course.md). |
+| Select interactions that fit the concept, including manipulation, 3D views, and controllable animation | [Reusable browser components](simulation.md#reusable-interactions) or a custom HTML scene. |
+| Respond to the learner's actions while preserving repeatable playback and remediation | [Structured lesson plan](authoring.md#plan), with deterministic questions, goals, and retry routes. |
+| Review a storyboard after rendering, then repair the relevant source | [Browser verification and teacher editor](pipeline.md), with desktop and narrow-screen frames. |
+| Ask about the current figure and guide the learner through it | [Optional host tutor bridge](pipeline.md#platform-runtime-tutor). |
+
+OpenMAIC also demonstrates outline-driven authoring, hands-on scenes and projects, and offline playback with visual cues. Its offline project scene carries the project goals and milestones, with project completion in the hosted classroom. A self-contained project in this Skill can use activities, milestones, and evidence in one continuous HTML scene. Live collaboration and media production belong to the host platform or its authoring tools. [OpenMAIC classroom features](https://github.com/THU-MAIC/OpenMAIC#features) · [Offline export](https://open.maic.chat/docs/zh-cn/getting-started#%E5%AF%BC%E5%87%BA%E8%AF%BE%E5%A0%82)
+
 | Topic | Interactive behavior |
 | --- | --- |
 | [p1 Geometric squeeze](../examples/lessonworld/p1/) | Drag angle and select the comparison area. |

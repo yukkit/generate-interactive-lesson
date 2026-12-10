@@ -66,6 +66,31 @@ test("packs reusable interactions and they work offline at both viewport sizes",
       await page.getByRole("button", { name: "上一步" }).click();
       assert.equal(await steps.count(), 2);
       await checkpoint("step-back", { figure: "#sequence" });
+
+      const play = page.getByRole("button", { name: "播放／暂停" });
+      const seek = page.getByRole("slider", { name: "动画时间（秒）" });
+      await seek.press("End");
+      await checkpoint("animation-end", { readings: [{ selector: "#motion-distance", between: [6, 6] }] });
+      await play.click();
+      await page.waitForFunction(() => {
+        const value = Number(document.querySelector("#motion-time").value);
+        return value > 0 && value < 2;
+      });
+      await play.click();
+      assert.equal(await play.getAttribute("aria-pressed"), "false");
+      const paused = await seek.inputValue();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.equal(await seek.inputValue(), paused);
+      await seek.press("Home");
+      await checkpoint("animation-start", { readings: [{ selector: "#motion-distance", between: [0, 0] }] });
+      await page.clock.install();
+      await page.evaluate(() => {
+        window.requestAnimationFrame = callback => setTimeout(() => callback(performance.now()), 100);
+      });
+      await play.click();
+      await page.clock.runFor(3100);
+      assert.equal(await seek.inputValue(), "3");
+      assert.equal(await play.getAttribute("aria-pressed"), "false");
     }, join(folder, "storyboard"));
     assert.equal(report.passed, true, JSON.stringify(report.views.map(view => view.issues)));
   } finally {

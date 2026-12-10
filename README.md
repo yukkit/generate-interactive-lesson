@@ -1,6 +1,6 @@
 # Generate Interactive Lesson
 
-把教学目标、题目、讲义或教材变成可以离线打开的互动课件。当前 Agent 负责教学设计、视觉设计和实现。本地工具可辅助打包和验收，也提供结构化播放器、分章制作和教师编辑。
+通用的互动课件生成 Skill。给它教学目标、题目、讲义或教材，由当前 Agent 负责教学设计、视觉设计和实现，再导出可以离线打开的 HTML。本地工具支持打包、验收、结构化播放、分章制作和教师编辑。需要运行时导师的宿主可以自行接入 Agent。
 
 ## 在 Codex 中使用
 
@@ -35,7 +35,7 @@ npm test
 node scripts/build.mjs build examples/triangle/plan.json examples/triangle/content.json dist/triangle.html
 ```
 
-也可以打包曲线、旋转和分步揭示示例，打开 `dist/interactions.html` 直接操作。
+也可以打包曲线、旋转、分步揭示和动画进度示例，打开 `dist/interactions.html` 直接操作。
 
 ```sh
 mkdir -p dist

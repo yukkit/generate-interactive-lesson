@@ -20,6 +20,11 @@ test("the teacher can replace a figure and edit a question with a verified expor
     const plan = JSON.parse(sourcePlan);
     const content = JSON.parse(sourceContent);
     const question = plan.acts[0].beats.find(beat => beat.id === "decide-direction");
+    const questionId = "maximize-control-1";
+    for (const beat of plan.acts[0].beats) if (beat.next === question.id) beat.next = questionId;
+    content.beats[questionId] = content.beats[question.id];
+    delete content.beats[question.id];
+    question.id = questionId;
     question.misconceptions = { "direction-unchanged": "direction-hint" };
     content.beats[question.id].choices[1].misconception = "direction-unchanged";
     const originalContent = JSON.stringify(content);
@@ -68,7 +73,7 @@ test("the teacher can replace a figure and edit a question with a verified expor
     await page.getByRole("button", { name: "验证并另存" }).click();
     await page.getByRole("link", { name: "下载课件 HTML" }).waitFor();
     const saved = JSON.parse(await readFile(join(destination, "content.json"), "utf8"));
-    assert.equal(saved.beats["decide-direction"].choices[0].feedback, "两边的面积都是 1，叉积指向相反。");
+    assert.equal(saved.beats[questionId].choices[0].feedback, "两边的面积都是 1，叉积指向相反。");
     assert.deepEqual(await readFile(join(destination, saved.figures.model.file)), revisedFigure);
     assert.equal(await readFile(join(source, "content.json"), "utf8"), originalContent);
     assert.deepEqual(await readFile(join(source, "vectors.html")), originalFigure);
@@ -77,6 +82,14 @@ test("the teacher can replace a figure and edit a question with a verified expor
     const report = JSON.parse(await readFile(join(destination, "validation.json"), "utf8"));
     assert.equal(report.readings.length, 14);
     assert.ok(report.readings.every(check => check.pass));
+    assert.equal(new Set(report.storyboard.map(frame => frame.path)).size, report.storyboard.length);
+    const openingFrames = report.storyboard.filter(frame => frame.beat === plan.start && frame.control === undefined);
+    assert.deepEqual(openingFrames.map(frame => frame.viewport), [1280, 390]);
+    assert.notEqual(openingFrames[0].path, openingFrames[1].path);
+    for (const frame of openingFrames) {
+      const screenshot = await readFile(join(destination, frame.path));
+      assert.equal(screenshot.readUInt32BE(16), frame.viewport);
+    }
   } finally {
     await browser?.close();
     if (running) await new Promise(resolve => running.server.close(resolve));

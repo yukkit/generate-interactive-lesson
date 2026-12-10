@@ -58,7 +58,7 @@ To accept any settings that produce a desired result, define a calculated goal. 
 
 Variable names use letters and bind to range controls on that beat. Expressions support ordinary arithmetic, parentheses, powers, `pi`, and `sin`, `cos`, `tan`, `sqrt`, `abs`, `exp`, and `log`. The inclusive interval allows for measurement precision. The sample supplies a playable value for each bound control so verification can reach the goal. At playback the gate checks the result for the learner's own settings. When designing a multi-solution challenge, test at least two successful settings and an unsuccessful one.
 
-The engine validates a teaching beat and reachable ending. Use explanation alone when it suits the material. Add exploration, gated challenges, graded checkpoints, and written reflection where each supports an objective. Wrong-answer paths must return to their checkpoint. Planning owns transitions, skill grants, and goal values.
+The engine validates a teaching beat and reachable ending. Use explanation alone when it suits the material. For graded checkpoints, choose `mcq` or `free-response` with a numeric interval or authored equivalent answers. A correct answer uses `next`. A wrong answer uses `onWrong` or the matching misconception detour and returns to the checkpoint for another attempt. Use `explore` goals for observable outcomes and `reflect` for ungraded self-review. Planning owns transitions, skill grants, and goal values.
 
 ## Content
 

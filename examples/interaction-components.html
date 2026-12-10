@@ -22,6 +22,14 @@
   li { margin-top: .4rem; padding: .4rem .75rem; border-left: 3px solid #127e68; background: #e7f6f1; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
   .actions output { min-width: 5rem; text-align: center; }
+  .motion { padding: .65rem 1.2rem; background: #f6f9fe; border-radius: .5rem; }
+  .motion-line { position: relative; display: flex; height: 3.5rem; align-items: center; }
+  .motion-line::before { content: ""; width: 100%; height: .22rem; background: #52718e; border-radius: 2rem; }
+  #moving-point { width: 1.25rem; height: 1.25rem; position: absolute; transform: translateX(-50%); border-radius: 50%; background: #0a7862; }
+  .motion-labels { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .timeline { display: flex; align-items: center; gap: .75rem; margin-top: .75rem; }
+  .timeline input { flex: 1; min-width: 0; min-height: 2.75rem; accent-color: #1559b9; }
+  .timeline [aria-pressed=true] { background: #1559b9; }
 </style>
 <main>
   <h1>课件交互组件示例</h1>
@@ -49,9 +57,22 @@
       </ol>
       <div class="actions"><button id="back">上一步</button><output id="progress"></output><button id="next">下一步</button></div>
     </section>
+    <section aria-labelledby="motion-title">
+      <h2 id="motion-title">在动画中读出位移</h2>
+      <p>播放或拖动进度，观察每秒前进 2 米的小球。</p>
+      <div class="motion">
+        <div class="motion-line" aria-hidden="true"><span id="moving-point"></span></div>
+        <div class="motion-labels" aria-hidden="true"><span>0 m</span><span>6 m</span></div>
+      </div>
+      <div class="timeline">
+        <button id="play-motion">播放／暂停</button>
+        <input id="seek-motion" type="range" aria-label="动画时间（秒）">
+      </div>
+      <div class="result"><span>时间 <output id="motion-time" aria-live="off">0.00</output> s</span><span>位移 <output id="motion-distance" aria-live="off">0.00</output> m</span></div>
+    </section>
   </div>
 </main>
-<!-- lesson-simulation: plot, orbit, steps -->
+<!-- lesson-simulation: plot, orbit, steps, timeline -->
 <script>
 const element = id => document.getElementById(id);
 const plot = element("plot");
@@ -126,6 +147,16 @@ LessonSteps.attach({
   render(current) {
     steps.forEach((step, index) => { step.hidden = index > current; });
     element("progress").value = `${current + 1} / ${steps.length}`;
+  },
+});
+
+LessonTimeline.attach({
+  play: element("play-motion"), seek: element("seek-motion"), duration: 3,
+  render(time) {
+    const distance = time * 2;
+    element("moving-point").style.left = 100 * distance / 6 + "%";
+    element("motion-time").value = time.toFixed(2);
+    element("motion-distance").value = distance.toFixed(2);
   },
 });
 </script>

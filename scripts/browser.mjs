@@ -126,6 +126,14 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
       await page.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
       let current = course.start;
       const priorScenes = new Map();
+      async function saveFrame(filename, details, image) {
+        if (!screenshots) return;
+        const prefix = viewport === sizes[0] ? "" : `${viewport.width}-`;
+        const path = join(screenshots, prefix + filename);
+        if (image) await writeFile(path, image);
+        else await page.screenshot({ path, fullPage: true, animations: "disabled", caret: "hide" });
+        storyboard.push({ ...details, viewport: viewport.width, path });
+      }
       const report = (code, message, severity = "error", category = "visual", details = {}) => {
         const beat = course.beats[current];
         const item = finding(category, code, severity, message, {
@@ -245,11 +253,9 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
               else if (showsFewerParts) report("FIGURE_POSE_HAS_NO_EFFECT", `Changing layers ${Object.keys(example.pose.layers ?? {}).join(", ")} has no visible effect`);
             }
             if (!example.pose && staticBaseline && !image.equals(initial)) controlsWithEffect.add(example.control);
-            if (viewport === sizes[0] && screenshots) {
-              const path = join(screenshots, `${beat.id}-control-${index + 1}.png`);
-              await writeFile(path, image);
-              storyboard.push({ beat: beat.id, figure: beat.figure.id, control: example.control, value: example.value, path });
-            }
+            await saveFrame(`${beat.id}.control-${index + 1}.png`, {
+              beat: beat.id, figure: beat.figure.id, control: example.control, value: example.value,
+            }, image);
           }
           for (const control of beat.controls ?? []) {
             if (controlsWithEffect.has(control.id)) continue;
@@ -364,11 +370,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           if ((beat.cues ?? []).some(cue => cue.at > duration)) report("CUE_AFTER_AUDIO", "Narration cue runs after audio ends", "error", "mechanics");
           if (beat.captions?.at(-1)?.end > duration + .05) report("CAPTION_AFTER_AUDIO", "Caption runs after audio ends", "error", "mechanics");
         }
-        if (viewport === sizes[0] && screenshots) {
-          const path = join(screenshots, `${beat.id}.png`);
-          await page.screenshot({ path, fullPage: true, animations: "disabled", caret: "hide" });
-          storyboard.push({ beat: beat.id, figure: beat.figure?.id, path });
-        }
+        await saveFrame(`${beat.id}.png`, { beat: beat.id, figure: beat.figure?.id });
         for (const cue of beat.cues ?? []) {
           await page.evaluate(at => window.lessonAudit.cue(at), cue.at);
           await rendered(page);
@@ -380,11 +382,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) {
             report("CUE_OVERFLOW", `Figure overflows the viewport at ${cue.at}s`, "error", "mechanics");
           }
-          if (viewport === sizes[0] && screenshots) {
-            const path = join(screenshots, `${beat.id}-at-${cue.at}.png`);
-            await page.screenshot({ path, fullPage: true, animations: "disabled", caret: "hide" });
-            storyboard.push({ beat: beat.id, figure: beat.figure?.id, cue: cue.at, path });
-          }
+          await saveFrame(`${beat.id}.at-${cue.at}.png`, { beat: beat.id, figure: beat.figure?.id, cue: cue.at });
         }
       }
       await page.close();

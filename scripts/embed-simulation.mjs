@@ -8,7 +8,7 @@ const marker = /<!-- lesson-simulation(?::\s*([^<>]+?))?\s*-->|<script data-less
 const matches = [...html.matchAll(marker)];
 if (matches.length !== 1) throw new Error("Use exactly one lesson-simulation marker");
 const names = [...new Set((matches[0][1] ?? matches[0][2] ?? "").trim().split(/[\s,]+/).filter(Boolean))];
-const available = ["plot", "orbit", "steps"];
+const available = ["plot", "orbit", "steps", "timeline"];
 for (const name of names) {
   if (!available.includes(name)) throw new Error(`Unknown simulation component: ${name}`);
 }
