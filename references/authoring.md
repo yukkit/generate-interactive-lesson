@@ -31,6 +31,8 @@ Each beat has `id`, `type`, and a short `intent`. The starting beat and transiti
 
 Add `visual` to a visible beat when the figure has a teaching purpose worth specifying. Describe what students should see, do, or compare. Across beats, reveal a new relationship, hold a quantity fixed, or show the same result in a different representation when that helps. The beat needs a figure when a visual purpose is planned.
 
+Set `oneScreen: true` on each visible beat designed to fit a desktop screen, including the title and instructions, primary controls, evidence, navigation, and feedback or Continue. The browser verifier checks marked beats at 1280 × 720 and saves viewport screenshots when requested. Omit the field for beats that intentionally scroll. Use the default side-by-side arrangement when the figure and controls fit well together. Split a dense beat if the required elements cannot fit at readable sizes.
+
 The planner can set `readingChecks` on an `explore` beat with an HTML figure. Each check names a reading, the settings to apply to this beat's controls, and a closed interval computed from the source or concept. Other controls keep their defaults. These checks verify the figure and do not gate learners. Set them before writing the figure.
 
 ```json
@@ -60,11 +62,19 @@ Variable names use letters and bind to range controls on that beat. Expressions 
 
 The engine validates a teaching beat and reachable ending. Use explanation alone when it suits the material. For graded checkpoints, choose `mcq` or `free-response` with a numeric interval or authored equivalent answers. A correct answer uses `next`. A wrong answer uses `onWrong` or the matching misconception detour and returns to the checkpoint for another attempt. Use `explore` goals for observable outcomes and `reflect` for ungraded self-review. Planning owns transitions, skill grants, and goal values.
 
+## Practice a procedure
+
+When learners need to carry out a procedure, give them a task with an observable completion condition. At a meaningful decision, let them inspect a reading, artifact, or current state and choose what to do. A small indicator, preview, or editable artifact can represent the part of the operation that matters. Use the teaching material to decide which operation and consequence to model.
+
+Plan a plausible mistake and show the resulting condition in the activity. In a data-cleaning exercise, a filter that removes valid rows can display the changed row count and examples of excluded rows. Feedback names the consequence and points to a check or correction the learner can carry out. Where the procedure permits local repair, keep earlier valid work and update results that depend on the corrected step. Award progress when the learner meets the task conditions.
+
+Use locally checked goals and retry paths when the existing player can represent the task. Keep closely coupled actions and their consequences in one figure or scene when learners need to inspect and correct them in place. In the browser, try the plausible mistake, check its visible consequence and completion state, then correct it and finish. Check that the repair preserves any earlier work it should keep.
+
 ## Content
 
 Use top-level `beats`, `figures`, and `tutor`. The last field contains `{ brief, fallback }`. Write a subject-matter brief with established facts, what the diagrams can show, and the limits of the lesson. Write the fallback as short actionable help. A beat's `hint` overrides the fallback while that beat is displayed.
 
-Key `beats` by id. For each visible beat supply `title` and `text`, and optionally `hint`, `figure`, `narration`, `audio`, and `cues`. Set `layout: "wide"` when the diagram or apparatus needs the full lesson width. Use short instructions above it so the learner can reach the controls quickly. Plain text preserves line breaks. For `mcq`, write `choices` with `{ label, correct, feedback }` for each choice and exactly one correct answer. Wrong choices may add a declared `misconception` id. For `explore`, declare one or more `controls`:
+Key `beats` by id. For each visible beat supply `title` and `text`, and optionally `hint`, `figure`, `narration`, `audio`, and `cues`. Set `layout: "wide"` when the diagram or apparatus needs the full lesson width. It stacks the instructions, figure, and controls, so verify the combined height for a beat marked `oneScreen`. Plain text preserves line breaks. For `mcq`, write `choices` with `{ label, correct, feedback }` for each choice and exactly one correct answer. Wrong choices may add a declared `misconception` id. For `explore`, declare one or more `controls`:
 
 - Range uses `{ id, label, type: "range", min, max, step, initial, unit? }`.
 - Toggle uses `{ id, label, type: "toggle", initial }`. Its initial and goal values are booleans.

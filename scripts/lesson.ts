@@ -51,15 +51,16 @@ export type BeatText = {
   cues?: Cue[];
 };
 
-type BeatBase = { id: string; intent: string; visual?: string };
+type BeatBase = { id: string; intent: string };
+type VisibleBeat = BeatBase & { visual?: string; oneScreen?: true };
 export type ReadingCheck = { reading: string; settings: Record<string, number | string | boolean>; between: [number, number] };
-export type Explain = BeatBase & { type: "explain"; next: string; autoAdvance?: "audio" };
-export type Explore = BeatBase & { type: "explore"; next: string; goal?: Goal; readingChecks?: ReadingCheck[] };
-export type Question = BeatBase & { type: "mcq"; next: string; onWrong: string; grants?: string[]; misconceptions?: Record<string, string> };
-export type FreeResponse = BeatBase & { type: "free-response"; next: string; onWrong: string; grants?: string[] };
-export type Reflect = BeatBase & { type: "reflect"; next: string };
+export type Explain = VisibleBeat & { type: "explain"; next: string; autoAdvance?: "audio" };
+export type Explore = VisibleBeat & { type: "explore"; next: string; goal?: Goal; readingChecks?: ReadingCheck[] };
+export type Question = VisibleBeat & { type: "mcq"; next: string; onWrong: string; grants?: string[]; misconceptions?: Record<string, string> };
+export type FreeResponse = VisibleBeat & { type: "free-response"; next: string; onWrong: string; grants?: string[] };
+export type Reflect = VisibleBeat & { type: "reflect"; next: string };
 export type Branch = BeatBase & { type: "branch"; ifMet: string; ifMissing: string } & ({ skill: string; misconception?: never } | { skill?: never; misconception: string });
-export type End = BeatBase & { type: "end" };
+export type End = VisibleBeat & { type: "end" };
 export type BeatPlan = Explain | Explore | Question | FreeResponse | Reflect | Branch | End;
 
 export type Plan = {

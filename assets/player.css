@@ -92,6 +92,11 @@ button { color: inherit; cursor: pointer; }
 .lesson-bottom p { margin-block: .5rem; }
 .lesson-bottom summary { cursor: pointer; color: var(--accent); }
 
+@media (min-width: 761px) {
+  .lesson:has(.beat[data-one-screen]) { padding-block: 1.25rem; }
+  .workspace:has(.beat[data-one-screen]) { padding-block: 1.5rem; }
+}
+
 @media (max-width: 760px) {
   .beat, .workspace.solo .beat { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; row-gap: 1rem; }
   .beat-intro, .beat .visual, .beat-actions { grid-column: 1; grid-row: auto; }

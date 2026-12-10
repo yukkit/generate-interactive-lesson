@@ -4,7 +4,7 @@ export function finding(category, code, severity, message, target = {}) {
   return { category, code, severity, message, ...target };
 }
 
-export function exerciseRoutes(course) {
+export function exerciseRoutes(course, entryPaths) {
   const start = startSession(course);
   const queue = [{ session: start, events: [] }];
   const visited = new Set();
@@ -17,6 +17,7 @@ export function exerciseRoutes(course) {
     const { session, events } = queue[index];
     const state = session.current;
     const beat = course.beats[state.id];
+    if (beat.oneScreen && entryPaths && !entryPaths.has(beat.id)) entryPaths.set(beat.id, events);
     if (beat.type === "end") {
       finished ??= events;
       continue;
@@ -52,11 +53,11 @@ const sharing = (seen, id, entries) => {
   else seen.set(id, [...entries]);
 };
 
-export function inspectLesson(course, plan) {
+export function inspectLesson(course, plan, entryPaths) {
   const issues = [];
   let replay;
   try {
-    replay = exerciseRoutes(course);
+    replay = exerciseRoutes(course, entryPaths);
   } catch (error) {
     issues.push(finding("mechanics", "REPLAY", "error", error.message));
   }

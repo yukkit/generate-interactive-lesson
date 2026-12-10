@@ -4,12 +4,10 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { compileLesson, renderLessonDocument } from "./build.mjs";
-import { readVisibleNumber } from "./browser-reading.mjs";
+import { fitsViewport, readVisibleNumber } from "./browser-reading.mjs";
 import { isOfflineResourceError, watchOfflineResources } from "./browser-resources.mjs";
 import { finding, goalEventsFor, inspectLesson, samplesFor } from "./quality.mjs";
 import { figurePose, UI_TEXT } from "./runtime.mjs";
-
-const sizes = [{ width: 1280, height: 800 }, { width: 390, height: 760 }];
 
 async function blankScreenshot(page, screenshot) {
   return page.evaluate(async encoded => {
@@ -104,11 +102,14 @@ function figureLayout(hosted) {
   return { clipped, overlap, small };
 }
 
-export async function verifyBrowser(html, course, plan, { screenshots, launchOptions = {} } = {}) {
+export async function verifyBrowser(html, course, plan, { screenshots, launchOptions = {}, entryPaths } = {}) {
   const folder = await mkdtemp(join(tmpdir(), "lesson-browser-"));
   const issues = [];
   const storyboard = [];
   const readings = [];
+  const beats = Object.values(course.beats);
+  const desktop = { width: 1280, height: beats.some(beat => beat.oneScreen) ? 720 : 800 };
+  const sizes = [desktop, { width: 390, height: 760 }];
   let browser;
   try {
     if (screenshots) await mkdir(screenshots, { recursive: true });
@@ -126,11 +127,15 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
       await page.clock.setFixedTime(new Date("2026-01-01T00:00:00Z"));
       let current = course.start;
       const priorScenes = new Map();
+      const isOneScreen = () => viewport === desktop && course.beats[current].oneScreen;
       async function saveFrame(filename, details, image) {
         if (!screenshots) return;
-        const prefix = viewport === sizes[0] ? "" : `${viewport.width}-`;
+        const prefix = viewport === desktop ? "" : `${viewport.width}-`;
         const path = join(screenshots, prefix + filename);
-        if (image) await writeFile(path, image);
+        if (isOneScreen()) {
+          await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
+          await page.screenshot({ path, animations: "disabled", caret: "hide" });
+        } else if (image) await writeFile(path, image);
         else await page.screenshot({ path, fullPage: true, animations: "disabled", caret: "hide" });
         storyboard.push({ ...details, viewport: viewport.width, path });
       }
@@ -150,10 +155,16 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
         if (message.type() === "error" && !isOfflineResourceError(message)) report("CONSOLE_ERROR", message.text(), "warning");
       });
       await page.goto(entry, { waitUntil: "domcontentloaded" });
-      for (const beat of Object.values(course.beats)) {
+      for (const beat of beats) {
         if (beat.type === "branch") continue;
         current = beat.id;
-        await page.evaluate(id => window.lessonAudit.enter(id), beat.id);
+        const entry = isOneScreen() ? entryPaths?.get(beat.id) : undefined;
+        const setEvents = (events = []) => page.evaluate(({ id, entry, events }) => {
+          window.lessonAudit.enter(id, entry);
+          for (const event of events) window.lessonAudit.event(event);
+          return window.lessonAudit.snapshot();
+        }, { id: beat.id, entry, events });
+        await setEvents();
         const figure = beat.figure && course.figures[beat.figure.id];
         if (figure?.kind === "html") {
           const frame = page.locator("#stage iframe").contentFrame();
@@ -177,6 +188,28 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           }
         }
         await rendered(page);
+        async function checkOneScreen(state) {
+          if (!isOneScreen()) return;
+          await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
+          const required = [
+            ["lesson header", page.locator(".lesson-top")],
+            ["scene instructions", page.locator("#beat-intro")],
+            ["scene controls and feedback", page.locator("#beat-actions")],
+            ["lesson navigation", page.locator(".lesson-bottom")],
+          ];
+          if (beat.figure) required.push(["figure", page.locator("#visual")]);
+          if (figure?.kind === "html") {
+            const frame = page.locator("#stage iframe").contentFrame();
+            for (const control of (beat.controls ?? []).filter(control => control.gesture)) {
+              required.push([control.label, frame.locator(`[data-lesson-control="${control.id}"]`)]);
+            }
+          }
+          const visibility = await Promise.all(required.map(([, locator]) => fitsViewport(locator)));
+          const clipped = required.filter((_, index) => !visibility[index]).map(([name]) => name);
+          if (clipped.length) report("ONE_SCREEN", `${state} at ${viewport.width}×${viewport.height}: ${clipped.join(", ")} must fit without scrolling`);
+        }
+
+        await checkOneScreen("On entry");
         const layout = await page.evaluate(() => {
           const stage = document.getElementById("stage");
           const element = stage.firstElementChild;
@@ -206,12 +239,6 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           const stage = page.locator("#stage");
           const figure = course.figures[beat.figure.id];
           const snapshot = () => stage.screenshot({ animations: "disabled", caret: "hide" });
-          const setEvents = events => page.evaluate(({ beatId, events }) => {
-            window.lessonAudit.enter(beatId);
-            for (const event of events) window.lessonAudit.event(event);
-            return window.lessonAudit.snapshot();
-          }, { beatId: beat.id, events });
-
           const initial = await snapshot();
           await checkLabels();
           baseFigureBlank = await blankScreenshot(page, initial);
@@ -230,6 +257,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           if (goals.length > 1) {
             await setEvents(goals);
             await rendered(page);
+            await checkOneScreen("At the combined lesson goal");
             const goalImage = await snapshot();
             await checkLabels();
             if (await blankScreenshot(page, goalImage)) report("BLANK_GOAL_STATE", "The figure is blank at the combined lesson goal");
@@ -239,6 +267,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
             await setEvents(example.pose ? [] : [example]);
             if (example.pose) await page.evaluate(pose => window.lessonAudit.pose(pose), example.pose);
             await rendered(page);
+            await checkOneScreen(example.pose ? `At figure pose ${index + 1}` : `At ${example.control}=${example.value}`);
             const image = await snapshot();
             const visible = example.pose && figurePose(figure, beat.figure, {}, example.pose).parts;
             if ((!visible || visible.length > 0) && await blankScreenshot(page, image)) {
@@ -310,6 +339,8 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
               expected, { timeout: 3000 }).then(() => true, () => false);
             }
             await rendered(page);
+            if (isOneScreen()) await checkOneScreen(`At reading ${check.reading} settings ${JSON.stringify(check.settings)}`);
+            else await stage.scrollIntoViewIfNeeded();
             const reading = page.locator("#stage iframe").contentFrame().locator(`[data-lesson-reading="${check.reading}"]`);
             const { text, actual } = settled ? await readVisibleNumber(reading) : { text: "", actual: null };
             const pass = Number.isFinite(actual) && actual >= check.between[0] && actual <= check.between[1];
@@ -326,6 +357,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
           for (const control of (beat.controls ?? []).filter(item => item.gesture)) {
             try {
               await performGesture(page, control, control.gesture);
+              await checkOneScreen(`After using ${control.label}`);
             } catch (error) {
               report("GESTURE_NOT_REGISTERED", `The ${control.gesture.type} on ${control.id} did not update the live course: ${error.message.split("\n")[0]}`,
                 "error", "mechanics", { control: control.id, gesture: control.gesture });
@@ -351,6 +383,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
                 await performGesture(page, beat.controls.find(control => control.id === entry.control), entry.gesture);
               }
               if (!await reached.count()) throw new Error("Continue is still disabled");
+              await checkOneScreen("After reaching the lesson goal");
             } catch (error) {
               report("GESTURE_GOAL_UNREACHABLE", `Could not reach the goal using the authored actions: ${error.message.split("\n")[0]}`,
                 "error", "mechanics", { goal: beat.goal, goalGestures });
@@ -374,6 +407,7 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
         for (const cue of beat.cues ?? []) {
           await page.evaluate(at => window.lessonAudit.cue(at), cue.at);
           await rendered(page);
+          await checkOneScreen(`At narration cue ${cue.at}s`);
           const image = await page.locator("#stage").screenshot({ animations: "disabled", caret: "hide" });
           await checkLabels("mechanics");
           if (!baseFigureBlank && await blankScreenshot(page, image)) {
@@ -383,6 +417,17 @@ export async function verifyBrowser(html, course, plan, { screenshots, launchOpt
             report("CUE_OVERFLOW", `Figure overflows the viewport at ${cue.at}s`, "error", "mechanics");
           }
           await saveFrame(`${beat.id}.at-${cue.at}.png`, { beat: beat.id, figure: beat.figure?.id, cue: cue.at });
+        }
+        if (isOneScreen()) {
+          const answers = beat.type === "mcq" ? beat.choices.map((_, index) => ({ index })) :
+            beat.type === "free-response" ? beat.response.samples.map(value => ({ value })) :
+            beat.type === "reflect" ? [{ value: beat.reflection.sample }] : [];
+          for (const [index, answer] of answers.entries()) {
+            await setEvents([{ type: "answer", ...answer }]);
+            await rendered(page);
+            await checkOneScreen(`After answer ${index + 1}`);
+            await saveFrame(`${beat.id}.answer-${index + 1}.png`, { beat: beat.id, answer: index + 1 });
+          }
         }
       }
       await page.close();
@@ -424,8 +469,9 @@ export async function verifyFigureDrafts(figures, blueprint, { root, language })
 }
 
 export async function verifyCompiledLesson(candidate, plan, options) {
-  const review = inspectLesson(candidate.course, plan);
-  const browser = await verifyBrowser(candidate.html, candidate.course, plan, options);
+  const entryPaths = new Map();
+  const review = inspectLesson(candidate.course, plan, entryPaths);
+  const browser = await verifyBrowser(candidate.html, candidate.course, plan, { ...options, entryPaths });
   return { ...review, ...browser, issues: [...review.issues, ...browser.issues] };
 }
 

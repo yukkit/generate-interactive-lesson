@@ -300,6 +300,7 @@
   function render(focus = false) {
     const beat = beats[state.id];
     article.dataset.beatId = beat.id;
+    article.toggleAttribute("data-one-screen", beat.oneScreen === true);
     article.classList.toggle("wide-visual", beat.layout === "wide" && Boolean(beat.figure));
     const attempt = session.history.findLast(snapshot => snapshot.answer !== null && isQuestion(beats[snapshot.id]));
     const remediate = Boolean(attempt && !isQuestion(beat) && beat.type !== "end" &&
@@ -372,7 +373,10 @@
     get("back").hidden = session.history.length === 0;
     get("help").open = false;
     get("help-text").textContent = beat.hint ?? lesson.tutor.fallback;
-    if (focus) heading.focus();
+    if (focus) {
+      heading.focus({ preventScroll: beat.oneScreen === true });
+      if (beat.oneScreen) window.scrollTo(0, 0);
+    }
   }
 
   function restart() {
@@ -423,12 +427,13 @@
   cancelTutor = mountTutor({ lesson, labels: copy, observation, apply: applyTutor });
   if (lesson.audit) {
     window.lessonAudit = {
-      enter(id) {
+      enter(id, entryEvents) {
         figureEpoch++;
-        session = { current: enterBeat(lesson, id), history: [] };
+        session = entryEvents ? replayLesson(lesson, entryEvents) : { current: enterBeat(lesson, id), history: [] };
+        if (session?.current.id !== id) throw new Error(`Audit route does not enter beat ${id}`);
         state = session.current;
         beats = lesson.beats;
-        events = [];
+        events = entryEvents ?? [];
         render();
       },
       event: dispatch,

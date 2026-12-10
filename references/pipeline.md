@@ -10,7 +10,7 @@ node scripts/browser.mjs plan.json content.json storyboard/
 node scripts/build.mjs build plan.json content.json lesson.html
 ```
 
-The browser verifier visits every visible beat at desktop and phone widths. It exercises declared gestures, checks visible readings against planned expectations, validates learner routes, and writes findings and a replay to standard output. Pass a storyboard directory to keep rendered frames at both widths. The report records the viewport width for each frame. Phone filenames carry a width prefix. Inspect the frames and source for teaching accuracy, fix the affected beat or figure, and re-run verification before publishing.
+The browser verifier visits every visible beat at desktop and phone widths. It exercises declared gestures, checks visible readings against planned expectations, validates learner routes, and writes findings and a replay to standard output. For `oneScreen: true` beats it checks the required content and actions at 1280 × 720 without scrolling, using a playable entry route and sampled interaction and answer states. Pass a storyboard directory to keep rendered frames at both widths. Marked desktop beats capture the viewport. The report records the viewport width for each frame. Phone filenames carry a width prefix. Inspect the frames and source for teaching accuracy, fix the affected beat or figure, and re-run verification before publishing.
 
 For independently authored chapters, use the [long-course workflow](long-course.md) to check source coverage, track reviewed revisions, and build the complete offline course.
 

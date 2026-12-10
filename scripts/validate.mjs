@@ -123,9 +123,10 @@ export function validatePlan(plan) {
     for (const beat of act.beats) {
       const at = `beat ${beat.id}`;
       requireValue(has(BEATS, beat.type), at, "unknown beat type");
-      object(beat, at, ["id", "type", "intent", ...(beat.type === "branch" ? [] : ["visual"]), ...BEATS[beat.type]]);
+      object(beat, at, ["id", "type", "intent", ...(beat.type === "branch" ? [] : ["visual", "oneScreen"]), ...BEATS[beat.type]]);
       requireValue(!beats.has(beat.id) && nonempty(beat.intent), at, "duplicate id or missing intent");
       if (beat.visual !== undefined) requireValue(nonempty(beat.visual), at, "describe what the visual should make clear");
+      if (beat.oneScreen !== undefined) requireValue(beat.oneScreen === true, at, "oneScreen must be true when specified");
       if (beat.type === "explore" && beat.goal !== undefined) {
         validateGoal(beat.goal, at + ".goal");
       }

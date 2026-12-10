@@ -7,15 +7,15 @@ description: Turn a teaching goal, problem, textbook page, handout, figure, or l
 
 ## Plan the teaching content
 
-Read the material and identify what the learner needs to notice, do, or explain. Take the subject, audience, and terminology from the materials and the teacher's brief. Choose the activities, sequence, pacing, and feedback that serve that outcome.
+Read the material and identify what the learner needs to notice, do, or explain. Take the subject, audience, and terminology from the materials and the teacher's brief. Use the relevant section of the [subject design guide](references/subject-design.md) when the discipline affects the task or what counts as evidence.
 
-Let learners act on the subject itself when useful. Make the apparatus, model, or representation visibly respond to their input. Give them a reason to try an action and a way to tell what changed. A game can tie success to the target skill. A project can let learners build or revise an artifact across meaningful milestones.
+When the request or materials specify a curriculum or assessment, use the relevant section of the [curriculum alignment guide](references/curriculum-design.md). Reuse the subject teaching and interaction design, and apply the requirements that change the lesson's scope, level, terminology, or assessment. Use the region as context and identify the programme from the brief or materials.
 
-Choose graphics and controls to express the concept. Use the [simulation helpers and components](references/simulation.md) when their behavior fits what the learner needs to do. Build a custom scene or interaction directly when the material calls for it.
+Choose the sequence, pacing, and feedback that serve the learning goal. For each activity, state what the learner does, what they observe or produce, and how they use that evidence. Use the [activity design guide](references/activity-design.md) to choose an interaction and its checks.
+
+Give learners a reason to act and a way to tell what changed. For an immersive interaction, let learners act within the scene or representation and see the consequence there. When the learning goal depends on manipulation, make the relevant object or representation the primary control. Show a timely response to the learner’s input and keep the evidence visible during the action. Use animation to make a meaningful change easier to follow. Use playback when inspecting a sequence serves the learning goal.
 
 When a concept needs several views, use each visual to answer a different question. Keep representations aligned as learners change the same quantity. For measurable results, work out a few source-backed expectations first and check the numbers the exported lesson actually shows.
-
-An explanation can stand on its own. A procedure might benefit from a worked example, an interpretation from comparing sources, and a relationship from changing a condition and observing the result.
 
 Use a locally verifiable correctness rule for scored checkpoints. Multiple-choice questions, numerical answers with a defined tolerance, and short answers with listed equivalents all qualify. Plan how a correct answer advances the lesson, what feedback a wrong answer gets, and how the learner returns to retry after any detour. An operation can gate progress on a known state or calculated result. Use evidence-based criteria or examples for self-review in open interpretations.
 
@@ -26,6 +26,8 @@ Use the [long-course workflow](references/long-course.md) when a source index, c
 ## Design the layout and visual style
 
 Once the learning flow is clear and before writing the HTML, decide what students should notice first and how the main activity, instructions, evidence, and feedback should sit together. Choose the visual treatment from the material, the learners, and the viewing conditions, such as a projector or a phone. Follow the teacher's requested style when given.
+
+For a short sequence of distinct activities, default to one active scene per desktop screen. Show the course introduction once and leave compact navigation on later scenes. Plan the active title, primary controls, evidence, and continuation to fit the intended viewport together. Mark each such beat with `oneScreen: true` when using the structured player. Split a dense activity into meaningful steps or put supplementary detail behind a disclosure. Use a scrolling layout when the activity requires extended continuous reading or when the teacher requests it.
 
 The Agent makes this decision as part of planning. A short lesson may need only a layout idea and a visual direction. Across several scenes, keep cues consistent where they help students follow the lesson and adapt each layout to its activity.
 
@@ -45,10 +47,14 @@ Package the code, media, and any chosen browser libraries in one HTML file that 
 
 Review the authored source first. Check factual content against the teaching material and check the code against the teaching and visual plan. Trace the learner's actions, state changes, and feedback. Check model logic, branch and reset behavior, and bundled dependencies where relevant. For a structured lesson, include the plan, content, and custom figure code.
 
-Once the source review passes, open the actual export offline in a browser. Try the learner's main path, including the key action or response, its feedback, and the ending. Check that the main activity and evidence remain easy to find and read at the intended viewing size. Check a narrow viewport and keyboard alternatives where relevant.
+Once the source review passes, open the actual export offline in a browser. Try the learner's main path, including the key action or response, its feedback, and the ending. Check that the main activity and evidence remain easy to find and read at the intended viewing sizes. Check a narrow viewport when phones are in scope and keyboard alternatives where relevant.
+
+For one-screen scenes, check an actual viewport screenshot at normal zoom using the intended desktop size or 1280 × 720 when no size is given. Check that navigation, the primary controls, and their evidence are fully in view together on entry and after the key action, including any newly available submit or continue button. Check without scrolling to each element. If they do not fit, reduce surrounding chrome, reflow the layout, or split the scene while keeping controls and text readable.
 
 When a checkpoint controls progression, try a wrong answer or unmet goal and a successful attempt. Verify that any remediation route returns learners to the checkpoint and that a successful attempt reaches the intended next step.
 
-For a simulation, [capture and inspect intermediate poses and assert visible readings](references/simulation.md#verify-the-export) whenever they convey the concept. Include the same checkpoints on a narrow viewport. Derive expected readings from the model or source and check the numbers the learner sees.
+For a simulation, [verify the apparatus and evidence at meaningful moments](references/simulation.md#verify-the-export). Check what the learner sees before acting, during the action, and after finishing or resetting. For an experimental time series, check the recorded trace itself as well as the current reading.
+
+For direct manipulation, use the primary control in the exported page and check its response during and after the action. Exercise the relevant input methods.
 
 When either check finds a problem, return to the relevant planning, design, or implementation step and revise the affected part. Review the changed source, rebuild, and repeat the affected browser checks. Recheck the main learner path when a change affects shared behavior or navigation. Deliver the final file after the checks pass. State any design assumptions or verification limits that materially affect the result.

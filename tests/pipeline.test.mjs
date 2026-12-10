@@ -21,6 +21,58 @@ const french = {
   objectives: "Objectif", returnToQuestion: "Reprendre la question",
 };
 
+test("single-screen beats surface offscreen controls and answer feedback at the desktop viewport", async () => {
+  const source = new URL("../examples/cross-product/", import.meta.url);
+  const [plan, content] = await Promise.all(["plan", "content"].map(async name =>
+    JSON.parse(await readFile(new URL(`${name}.json`, source), "utf8"))));
+  for (const id of ["look", "compare-angles", "decide-direction"]) {
+    plan.acts[0].beats.find(beat => beat.id === id).oneScreen = true;
+  }
+  const wrongChoice = content.beats["decide-direction"].choices[1];
+  wrongChoice.feedback = Array(24).fill(wrongChoice.feedback).join("\n");
+  const screenshots = await mkdtemp(join(tmpdir(), "lesson-one-screen-"));
+  try {
+    const report = await verifyLesson(plan, content, { root: source.pathname, screenshots });
+    const findings = report.issues.filter(issue => issue.code === "ONE_SCREEN");
+    assert.ok(findings.some(issue => issue.beat === "compare-angles" && issue.message.startsWith("On entry at 1280×720") &&
+      issue.message.includes("scene controls and feedback")), JSON.stringify(findings));
+    assert.deepEqual(findings.filter(issue => issue.beat !== "compare-angles").map(({ beat, message }) => [beat, message]), [
+      ["decide-direction", "After answer 2 at 1280×720: scene controls and feedback, lesson navigation must fit without scrolling"],
+    ]);
+    const shot = report.storyboard.find(item => item.beat === "decide-direction" && item.answer === 2);
+    const png = await readFile(shot.path);
+    assert.equal(png.readUInt32BE(16), 1280);
+    assert.equal(png.readUInt32BE(20), 720);
+  } finally {
+    await rm(screenshots, { recursive: true, force: true });
+  }
+});
+
+test("single-screen checks include the navigation shown after entering through the lesson", async () => {
+  const plan = {
+    version: 1, id: "routed-scene", title: "Electromagnetism ".repeat(7).trim(), language: "en",
+    summary: "Read a sequence of observations.", start: "intro",
+    objectives: [{ id: "observe", text: "Identify a pattern in the observations." }],
+    acts: [{ id: "lesson", objectiveIds: ["observe"], beats: [
+      { id: "intro", type: "explain", intent: "Introduce the task", next: "scene" },
+      { id: "scene", type: "explain", intent: "Read the observations", next: "end", oneScreen: true },
+      { id: "end", type: "end", intent: "Summarize the pattern" },
+    ] }],
+  };
+  const content = {
+    tutor: { brief: "Guide the learner through the observations.", fallback: "Compare the observations in order." },
+    figures: {},
+    beats: {
+      intro: { title: "Start reading", text: "Look for a trend across the observations." },
+      scene: { title: "Read the observations", text: Array.from({ length: 16 }, (_, i) => `${i + 1}. Read this short line closely.`).join("\n") },
+      end: { title: "Explain the pattern", text: "Use two observations in your explanation." },
+    },
+  };
+  const report = await verifyLesson(plan, content, { root });
+  assert.ok(report.issues.some(issue => issue.beat === "scene" && issue.code === "ONE_SCREEN" &&
+    issue.message.includes("lesson navigation")), JSON.stringify(report.issues));
+});
+
 test("the offline verifier rejects a figure image until it is embedded", async () => {
   const folder = await mkdtemp(join(tmpdir(), "lesson-figure-resource-"));
   const plan = {

@@ -2,7 +2,7 @@ import { mkdir, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
-import { readVisibleNumber } from "./browser-reading.mjs";
+import { fitsViewport, readVisibleNumber } from "./browser-reading.mjs";
 import { watchOfflineResources } from "./browser-resources.mjs";
 
 const viewports = [
@@ -34,13 +34,18 @@ export async function verifySimulation(html, exercise, screenshots) {
         if (!issues.some(issue => issue.message === message)) issues.push({ message });
       });
 
-      async function checkpoint(id, { figure, readings = [] } = {}) {
+      async function checkpoint(id, { figure, readings = [], inViewport = [] } = {}) {
         if (!/^[a-z][a-z0-9-]*$/u.test(id) || visited.has(id)) throw new Error(`Invalid or duplicate checkpoint: ${id}`);
         visited.add(id);
         const path = join(screenshots, `${viewport.width}-${id}.png`);
         const results = [];
         if (await page.evaluate(width => document.documentElement.scrollWidth > width + 1, viewport.width)) {
           issues.push({ checkpoint: id, message: "The page overflows the viewport horizontally" });
+        }
+        for (const selector of inViewport) {
+          if (!(await fitsViewport(page.locator(selector)))) {
+            issues.push({ checkpoint: id, message: `${selector} is not fully visible in the current viewport` });
+          }
         }
         for (const { selector, between } of readings) {
           if (typeof selector !== "string" || !range(between)) throw new Error(`Invalid reading check at ${id}`);
@@ -49,7 +54,9 @@ export async function verifySimulation(html, exercise, screenshots) {
           results.push({ selector, between, actual, pass });
           if (!pass) issues.push({ checkpoint: id, message: `${selector} expected [${between.join(", ")}], got ${text || "no visible number"}` });
         }
-        if (figure) {
+        if (inViewport.length) {
+          await page.screenshot({ path, animations: "disabled", caret: "hide" });
+        } else if (figure) {
           await page.locator(figure).screenshot({ path, animations: "disabled", caret: "hide" });
         } else {
           await page.screenshot({ path, fullPage: true, animations: "disabled", caret: "hide" });
