@@ -75,10 +75,12 @@ test("the slit clamp accepts a reachable decimal step from the keyboard", { time
     await page.goto("https://lesson.test/");
     const next = page.getByRole("button", { name: "继续", exact: true });
     const frame = page.locator("#stage iframe").contentFrame();
-    await frame.getByRole("button", { name: "切换激光滤片" }).click();
+    const enabled = frame.locator('[aria-disabled="false"]');
+    await frame.getByRole("button", { name: "切换激光滤片" }).and(enabled).click();
     await next.click();
     assert.ok(await next.isDisabled());
     const slit = frame.getByRole("slider", { name: "双缝夹具缝距" });
+    await slit.and(enabled).and(frame.locator('[aria-valuenow="0.25"]')).waitFor();
     await slit.press("ArrowRight");
     await page.getByText("已达成目标", { exact: true }).waitFor();
     assert.equal(await slit.getAttribute("aria-valuenow"), "0.3");
