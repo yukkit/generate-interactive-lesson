@@ -21,7 +21,8 @@ Before choosing a representation, identify the evidence a learner will inspect, 
 
 ## History, geography, and social studies
 
-- For history, let learners work from sources with dates, provenance, and relevant context. Ask them to link a claim to evidence and consider another supported interpretation when appropriate. Use a timeline when sequence matters.
+- For history, use an explorable timeline or map when sequence or place matters. For causes and perspectives, let learners mark and compare sources with dates, provenance, and relevant context. Ask them to explain which evidence supports their interpretation and what uncertainty remains.
+- Use a historical decision scenario when understanding an actor's choices is the learning goal. Give learners the information and constraints available to that actor at the time. Label reconstructions and hypothetical outcomes where learners encounter them. When the historical outcome matters to the task, show what is documented and cite the source. Assess choices by how well learners justify them with the available evidence and context.
 - For geography, make map legends, scale, time period, and units available at the point of use. Compare locations or layers to support an explanation or decision.
 - For civics and social studies, use a concrete case with meaningful choices. Ask learners to justify a position with the available evidence and rules and consider the consequences for the people involved.
 

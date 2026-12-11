@@ -1,4 +1,4 @@
 interface:
   display_name: "Generate Interactive Lesson"
-  short_description: "Create a playable, standalone HTML lesson"
-  default_prompt: "Use $generate-interactive-lesson to turn my teaching material into a playable lesson."
+  short_description: "Create or revise an offline HTML lesson"
+  default_prompt: "Use $generate-interactive-lesson to create or revise an offline interactive lesson from my brief and files."

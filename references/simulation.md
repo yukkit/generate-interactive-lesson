@@ -6,7 +6,7 @@ Plan one representative learner action before implementing the scene. Identify w
 
 For a physical experiment, take the arrangement of the apparatus from the source or a credible lab setup. Show the working parts whose position, motion, or connection explains the result and make the manipulable part recognizable in the scene. Put relevant scales or readings at the instrument or beside the working area. Use a cutaway, schematic, or spatial view when it makes the mechanism easier to inspect. For a model of an abstract idea, use the representation that makes the relationship visible.
 
-In a canvas scene, hit-test the rendered target in drawing coordinates or align a focusable handle with it and move that handle with the drawing. Give small targets enough room for finger input while keeping nearby targets distinct. During a drag, keep tracking the gesture beyond its initial hit area, update the model as it moves, and let the learner start a fresh gesture after release or cancellation. Route pointer and keyboard input through the same model state.
+When the task is to manipulate a depicted part or view, make it operable in the figure itself or through an attached handle. Route direct operation, feedback, and any required trial record through the same model state. In a canvas scene, hit-test the rendered target in drawing coordinates or align a focusable handle with it and move that handle with the drawing. Give small targets enough room for finger input while keeping nearby targets distinct. During a drag, keep tracking the gesture beyond its initial hit area, update the model as it moves, and let the learner start a fresh gesture after release or cancellation. Route keyboard input through the same model state.
 
 ### Compare conditions with presets
 
@@ -63,14 +63,15 @@ node scripts/verify-simulation.mjs lesson.html checks.mjs storyboard/
 
 The check module supplies the actions and expectations for that lesson. Each numbered reading selector should match one visible element containing the signed number. Keep the unit in an adjacent element or assert a combined label in the check function. For scenes designed to fit the viewport, pass `inViewport` on entry and after the action with selectors for the prompt, navigation, action target, and evidence. The checker tests their bounds without scrolling and captures the current viewport. For other checkpoints, use `figure` for a specific screenshot target or omit it for a full-page screenshot.
 
-Adapt this example for a figure with a selectable part and a follow-up scene that uses the resulting reading. For a drag or other gesture, perform it on the actual target and check the response at a meaningful point during the gesture and after it ends.
+This example selects a drawn part of a diagram and checks that its selection produces the reading used in the follow-up scene. For a drag, start from the visible part or its attached handle and check its position or pose and the evidence during and after the gesture. The [reusable interaction tests](../tests/interaction-components.test.mjs) show how to send mouse and touch drags to a figure.
 
 ```js
 import assert from "node:assert/strict";
 
 export default async function exercise({ page, checkpoint, viewport, hasTouch }) {
   const activeScene = page.locator("[data-scene]:visible");
-  const target = "#figure #selectable-part";
+  const target = "svg#figure [data-model-part='sample']";
+  const part = page.locator(target);
   const select = locator => hasTouch ? locator.tap() : locator.click();
   const fitsOneScreen = viewport.width >= 768;
   const inViewport = fitsOneScreen
@@ -80,7 +81,9 @@ export default async function exercise({ page, checkpoint, viewport, hasTouch })
 
   assert.equal(await activeScene.getAttribute("id"), "explore");
   await checkpoint("entry", { inViewport, readings: [reading("#reading", 0)] });
-  await select(page.locator(target));
+  assert.equal(await part.getAttribute("aria-pressed"), "false");
+  await select(part);
+  assert.equal(await part.getAttribute("aria-pressed"), "true");
   await checkpoint("after-selection", { inViewport, readings: [reading("#reading", 10)] });
 
   await select(page.getByRole("button", { name: "Next" }));
