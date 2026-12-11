@@ -5,9 +5,10 @@ import { chromium } from "playwright";
 import { fitsViewport, readVisibleNumber } from "./browser-reading.mjs";
 import { watchOfflineResources } from "./browser-resources.mjs";
 
-const viewports = [
-  { width: 1280, height: 720 },
-  { width: 390, height: 844 },
+const presets = [
+  { viewport: { width: 1280, height: 720 }, hasTouch: false },
+  { viewport: { width: 1024, height: 768 }, hasTouch: true },
+  { viewport: { width: 390, height: 844 }, hasTouch: true },
 ];
 const range = value => Array.isArray(value) && value.length === 2 &&
   value.every(Number.isFinite) && value[0] <= value[1];
@@ -19,11 +20,10 @@ export async function verifySimulation(html, exercise, screenshots) {
   const browser = await chromium.launch({ executablePath: process.env.LESSON_CHROMIUM || undefined });
   const views = [];
   try {
-    for (const viewport of viewports) {
-      const phone = viewport.width < 500;
+    for (const { viewport, hasTouch } of presets) {
       const page = await browser.newPage({
-        viewport, offline: true, hasTouch: phone, isMobile: phone,
-        deviceScaleFactor: phone ? 2 : 1, reducedMotion: "reduce",
+        viewport, offline: true, hasTouch, isMobile: hasTouch,
+        deviceScaleFactor: hasTouch ? 2 : 1, reducedMotion: "reduce",
       });
       page.setDefaultTimeout(10000);
       const checkpoints = [];
@@ -66,14 +66,14 @@ export async function verifySimulation(html, exercise, screenshots) {
 
       try {
         await page.goto(file);
-        await exercise({ page, viewport, checkpoint });
+        await exercise({ page, viewport, hasTouch, checkpoint });
         if (!checkpoints.length) issues.push({ message: "The exercise must capture at least one checkpoint" });
       } catch (error) {
         issues.push({ message: error.message });
       } finally {
         await page.close();
       }
-      views.push({ viewport, checkpoints, issues });
+      views.push({ viewport, hasTouch, checkpoints, issues });
     }
   } finally {
     await browser.close();

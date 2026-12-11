@@ -17,7 +17,7 @@ ln -s "$PWD" ~/.codex/skills/generate-interactive-lesson
 
 ## 运行本地工具
 
-本地辅助脚本和测试使用 Node.js 24 或更高版本。安装 Chromium 后，可以在桌面和手机宽度检查离线课件。
+本地辅助脚本和测试使用 Node.js 24 或更高版本。安装 Chromium 后，可以在桌面、iPad 横屏和手机尺寸下检查离线课件，并模拟平板和手机触控。
 
 ```sh
 npm ci

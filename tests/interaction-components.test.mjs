@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { verifySimulation } from "../scripts/verify-simulation.mjs";
 
-test("packs reusable interactions and they work offline at both viewport sizes", async () => {
+test("packs reusable interactions and they work offline on desktop, tablet, and phone", async () => {
   const folder = await mkdtemp(join(tmpdir(), "lesson-components-"));
   const html = join(folder, "lesson.html");
   const embed = fileURLToPath(new URL("../scripts/embed-simulation.mjs", import.meta.url));
@@ -17,9 +17,10 @@ test("packs reusable interactions and they work offline at both viewport sizes",
     const exportText = await readFile(html, "utf8");
     execFileSync(process.execPath, [embed, html]);
     assert.equal(await readFile(html, "utf8"), exportText);
-    const report = await verifySimulation(html, async ({ page, viewport, checkpoint }) => {
+    const report = await verifySimulation(html, async ({ page, hasTouch, checkpoint }) => {
+      assert.equal(await page.evaluate(() => navigator.maxTouchPoints > 0), hasTouch);
       async function drag(start, end) {
-        if (viewport.width < 500) {
+        if (hasTouch) {
           const touch = await page.context().newCDPSession(page);
           await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
           await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [end] });
@@ -93,6 +94,11 @@ test("packs reusable interactions and they work offline at both viewport sizes",
       assert.equal(await play.getAttribute("aria-pressed"), "false");
     }, join(folder, "storyboard"));
     assert.equal(report.passed, true, JSON.stringify(report.views.map(view => view.issues)));
+    assert.deepEqual(report.views.map(({ viewport, hasTouch }) => ({ ...viewport, hasTouch })), [
+      { width: 1280, height: 720, hasTouch: false },
+      { width: 1024, height: 768, hasTouch: true },
+      { width: 390, height: 844, hasTouch: true },
+    ]);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }

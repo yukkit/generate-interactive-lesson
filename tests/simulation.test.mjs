@@ -117,7 +117,7 @@ test("checks offline exported simulation poses and measures the visible readout"
         "#clipped is not fully visible in the current viewport",
       ]);
       const screenshot = await readFile(view.checkpoints.find(({ id }) => id === "reset").path);
-      const deviceScale = view.viewport.width < 500 ? 2 : 1;
+      const deviceScale = view.hasTouch ? 2 : 1;
       assert.equal(screenshot.readUInt32BE(20), view.viewport.height * deviceScale);
       assert.deepEqual(view.issues.filter(issue => !issue.checkpoint).map(issue => issue.message),
         [`External resource: ${pathToFileURL(diagram).href}`, "Failed to load resource: net::ERR_INVALID_URL"]);

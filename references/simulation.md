@@ -6,6 +6,8 @@ Plan one representative learner action before implementing the scene. Identify w
 
 For a physical experiment, take the arrangement of the apparatus from the source or a credible lab setup. Show the working parts whose position, motion, or connection explains the result and make the manipulable part recognizable in the scene. Put relevant scales or readings at the instrument or beside the working area. Use a cutaway, schematic, or spatial view when it makes the mechanism easier to inspect. For a model of an abstract idea, use the representation that makes the relationship visible.
 
+In a canvas scene, hit-test the rendered target in drawing coordinates or align a focusable handle with it and move that handle with the drawing. Give small targets enough room for finger input while keeping nearby targets distinct. During a drag, keep tracking the gesture beyond its initial hit area, update the model as it moves, and let the learner start a fresh gesture after release or cancellation. Route pointer and keyboard input through the same model state.
+
 ### Compare conditions with presets
 
 Offer a few named presets when repeatable comparisons serve the learning goal. Start from the question the learner will answer with the evidence. For a single-variable investigation, vary the quantity under study and keep other relevant conditions fixed. Use the same observable, units, and scale when learners compare results, unless changing the scale is itself part of the task. Name the setups by their conditions so learners can still make their own prediction.
@@ -20,13 +22,11 @@ A graph that represents measurements from the current trial starts with the init
 
 When learners manipulate a live experiment, use the simulated motion and time for quantities that depend on rate or direction. When a control scrubs a precomputed pass at a fixed speed, identify it as a trial preview and label the displayed value as the reading at that moment. In a replay, the complete recorded trace can be visible and the cursor indicates the current moment.
 
-For example, in an induction experiment, show a movable coil, the magnetic region it crosses, and the voltage reading together. With the coil still short of the field boundary, the reading is zero and the experimental graph stops at the current sample. When the coil crosses the boundary, show the change at the coil and the meter and extend the graph to that moment.
-
 ## Browser helpers
 
 Keep the apparatus, model, and presentation in the lesson. Reuse the fitting browser primitives from [simulation.js](../assets/simulation.js).
 
-- `LessonSimulation.attachDrag(handle, handlers)` handles mouse, pen, and touch with pointer capture. Return the gesture origin from `start(event)` and update the model target from `move(event, origin)`. Optional `end(event, origin)` and `cancel(origin)` callbacks let the lesson finish or interrupt a gesture. Use `touch-action: none` on the drag target and give it a keyboard action and a visible focus indicator. A lesson that uses both dragging and reset can call `drag.cancel()` before resetting state.
+- `LessonSimulation.attachDrag(handle, handlers)` handles mouse, pen, and touch with pointer capture. Return the gesture origin from `start(event)` and update the model target from `move(event, origin)`. Optional `end(event, origin)` and `cancel(origin)` callbacks let the lesson finish or interrupt a gesture. Scope `touch-action: none` to the drag target. Bind the keyboard equivalent to the target or a nearby control and make its focus visible. A lesson that uses both dragging and reset can call `drag.cancel()` before resetting state.
 - `LessonSimulation.canvasContext(canvas, width?, height?)` fits a 2D canvas to its CSS size and the device pixel ratio. Size the canvas with CSS. Supply logical drawing dimensions for a fixed coordinate system. The helper returns `null` if the canvas is hidden or its 2D context is unavailable.
 - `LessonSimulation.createSimulation(initialState, { advance, render })` creates state from a factory and schedules frames on demand. Mutate the same state from input handlers and call `simulation.wake()`. The `advance(state, dt)` callback receives elapsed seconds and returns whether another frame is needed. `render(state)` updates the graphics and readouts. `simulation.reset()` replaces the state, cancels the pending frame, and renders the initial pose.
 
@@ -43,7 +43,7 @@ Add component names to the marker, as in `<!-- lesson-simulation: plot, orbit --
 | Reveal evidence, diagram parts, or procedure steps in order | `LessonSteps.attach({ previous, next, count, render })` owns the current index and updates the buttons. Call `goTo(index)` for a lesson cue and `reset()` to restore the start. Use `render(index)` to show the relevant content and update a visible step label. |
 | Let students play, pause, inspect, and replay an animation | `LessonTimeline.attach({ play, seek, duration, render })` binds a toggle button and a range input to a duration in seconds. Use `render(time, playing)` to draw any point in the lesson's demonstration. Seeking pauses at the selected time. Playing from the end restarts the sequence. The returned controller also provides `seek(seconds)`, `reset()` and `dispose()`. |
 
-Use CSS to size canvases and redraw on resize. Scope `touch-action: none` to the drag surface. The plot probe returns a cleanup function. Orbit and steps expose `dispose()` for mounted scenes that will be removed.
+Use CSS to size canvases and redraw on resize. The plot probe returns a cleanup function. Orbit and steps expose `dispose()` for mounted scenes that will be removed.
 
 Use one state for connected graphics, graphs, and readings. For a controlled comparison, compute the expected measurement from the model over the whole trial. Display frames can then sample that model without changing the result when the browser renders at a different rate.
 
@@ -55,27 +55,43 @@ For a recording, inspect the graph at startup and during the run. Check a moment
 
 For comparison presets, run the contrasting setups and check the conditions shown beside each result. Confirm that a new setup starts with the intended state and that the comparison uses the intended variables, units, and scale. Switch back once and check that a previous reading is shown only when its run is explicitly retained for comparison.
 
-With the local Playwright dependencies installed, use the [export checker](../scripts/verify-simulation.mjs) for its desktop and phone presets. For an iPad target, also run the key actions at the intended tablet size and orientation with touch input. Use the session's browser tools when the lesson calls for a specific viewport.
+With the local Playwright dependencies installed, the [export checker](../scripts/verify-simulation.mjs) runs offline Chromium at desktop, iPad landscape, and phone sizes. Tablet and phone runs emulate touch. Use the session's browser tools for other target sizes or orientations and identify the browser and input method actually checked.
 
 ```sh
 node scripts/verify-simulation.mjs lesson.html checks.mjs storyboard/
 ```
 
-The check module supplies the actions and expectations for that lesson. Each numbered reading selector should match one visible element containing the signed number. Keep the unit in an adjacent element or assert a combined label in the check function. At a one-screen checkpoint, pass `inViewport` with selectors for the navigation, essential controls, and evidence that must fit together. The checker tests their bounds without scrolling and captures the current viewport. For other checkpoints, use `figure` for a specific screenshot target or omit it for a full-page screenshot. The session's browser tools can perform the same checks.
+The check module supplies the actions and expectations for that lesson. Each numbered reading selector should match one visible element containing the signed number. Keep the unit in an adjacent element or assert a combined label in the check function. For scenes designed to fit the viewport, pass `inViewport` on entry and after the action with selectors for the prompt, navigation, action target, and evidence. The checker tests their bounds without scrolling and captures the current viewport. For other checkpoints, use `figure` for a specific screenshot target or omit it for a full-page screenshot.
+
+Adapt this example for a figure with a selectable part and a follow-up scene that uses the resulting reading. For a drag or other gesture, perform it on the actual target and check the response at a meaningful point during the gesture and after it ends.
 
 ```js
-export default async function exercise({ page, checkpoint, viewport }) {
-  const magnet = page.getByRole("slider", { name: "Magnet" });
-  await checkpoint("start", {
-    inViewport: viewport.width >= 768 ? ["#lesson-nav", "#magnet", "#voltage"] : [],
+import assert from "node:assert/strict";
+
+export default async function exercise({ page, checkpoint, viewport, hasTouch }) {
+  const activeScene = page.locator("[data-scene]:visible");
+  const target = "#figure #selectable-part";
+  const select = locator => hasTouch ? locator.tap() : locator.click();
+  const fitsOneScreen = viewport.width >= 768;
+  const inViewport = fitsOneScreen
+    ? ["#activity-heading", "#figure", target, "#reading", "#lesson-nav"]
+    : [];
+  const reading = (selector, expected) => ({ selector, between: [expected, expected] });
+
+  assert.equal(await activeScene.getAttribute("id"), "explore");
+  await checkpoint("entry", { inViewport, readings: [reading("#reading", 0)] });
+  await select(page.locator(target));
+  await checkpoint("after-selection", { inViewport, readings: [reading("#reading", 10)] });
+
+  await select(page.getByRole("button", { name: "Next" }));
+  assert.equal(await activeScene.getAttribute("id"), "explain");
+  await checkpoint("explain", {
+    inViewport: fitsOneScreen ? ["#explain-heading", "#observed-reading", "#lesson-nav"] : [],
+    readings: [reading("#observed-reading", 10)],
   });
-  await magnet.press("ArrowRight");
-  await page.waitForFunction(() => {
-    const position = document.querySelector("#magnet").getAttribute("aria-valuenow");
-    return position === "10" && document.querySelector("#motion").textContent === "Stopped";
-  });
-  await checkpoint("after-step", {
-    readings: [{ selector: "#voltage", between: [0, 0] }],
-  });
+
+  await select(page.getByRole("button", { name: "Previous" }));
+  assert.equal(await activeScene.getAttribute("id"), "explore");
+  await checkpoint("returned", { inViewport, readings: [reading("#reading", 10)] });
 }
 ```

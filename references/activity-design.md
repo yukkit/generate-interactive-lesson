@@ -1,12 +1,8 @@
 # Activity design
 
-Choose the form after identifying what the learner needs to do. Match the action to the work of the subject. A learner might mark evidence directly on a source, test a parameter on a model, or revise a sentence in a draft. Keep the result in that workspace so the learner can inspect it and decide what to do next. Use a role or scenario when it gives that decision a meaningful purpose or constraint.
-
 ## Choose the form
 
-A brief explanation can introduce a concept or demonstrate a method. A checkpoint collects evidence of a specific judgment or skill. For a project, define a meaningful result and checkable milestones. Each milestone should advance the learner's work toward a result they can test, present, or justify.
-
-Pick the form that fits what learners need to do or observe. In a shared demonstration, the operator can carry out the action and leave the evidence visible for the audience to interpret. The same lesson can use different forms or keep a shared activity across steps when continuity matters.
+A short explanation can introduce a method. A checkpoint makes a judgment observable. For a project, use milestones that produce work learners can test, present, or justify. In a shared demonstration, let the operator leave evidence visible for the audience to interpret. Give a role or scenario when it makes a decision more meaningful. Use 3D when viewpoint or depth reveals a relationship and playback when learners need to inspect a change over time.
 
 | Form | Use when the learner needs to | Design and check |
 | --- | --- | --- |
@@ -20,8 +16,6 @@ Pick the form that fits what learners need to do or observe. In a shared demonst
 | Spatial exploration | Inspect a relationship that changes across viewpoints, sections, or orientations | Choose the views and clipping or layer controls that reveal the needed structure. Give learners a question to answer from the view. Check the relevant poses and a way to return to the initial view. Use the [orbit helper](simulation.md#reusable-interactions) when it fits. |
 | Procedural practice | Perform an operation and decide what to do from its outcome | Show the consequence of each decision in the workspace. Let learners correct the relevant step, keep valid work where the task allows it, and check whether they reached the intended result. |
 
-## Build and verify the activity
+## Paginated layout
 
-Keep the learner's action and evidence visible together at the intended viewing size. When steps depend on a shared model, a continuous run, or work from a previous step, keep that state in the same HTML activity.
-
-Check the exported activity with its real input and output. Where learners can take a different action, check a relevant alternative against the task's rules or evidence. Check the retry, reset, or continuation where provided. When the task expects an interpretation or an original artifact, provide criteria or an example for learner review and check that sufficient evidence is available to use them.
+Show the lesson introduction once. A viewport-height grid is one way to keep navigation available. Use a compact header for the title and step, a flexible middle row for the scene, and a footer for navigation. In CSS Grid, `height: 100dvh` with `grid-template-rows: auto minmax(0, 1fr) auto` lets the middle row scroll on small screens. Place supplemental detail in a disclosure when it helps the essential controls and evidence fit together.

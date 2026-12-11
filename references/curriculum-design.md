@@ -1,6 +1,6 @@
 # Curriculum and assessment alignment
 
-Use this guide when the teacher or materials specify a curriculum, qualification, or assessment that affects the lesson. Start with the [subject design](subject-design.md) and reuse its learning activity, model, and representation wherever they fit. Adjust the topic scope, learner level, terminology, expected response, or assessment criteria only where the applicable guidance makes a difference.
+Use this guide when the teacher or materials specify a curriculum, qualification, or assessment that affects the lesson. Confirm which parts of the scope, level, terminology, expected response, or assessment criteria the programme or assessment changes. Use [subject design](subject-design.md) to choose an activity and evidence that fit those requirements.
 
 ## Select the applicable guidance
 
