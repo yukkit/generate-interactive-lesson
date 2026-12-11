@@ -21,7 +21,7 @@ Use a locally verifiable correctness rule for scored checkpoints. Multiple-choic
 
 Inspect the source figures, equations, tables, and labels where they carry meaning. Keep source images when the learner needs to read the original. Render pages or use OCR when a scanned PDF lacks readable text. If essential notation or evidence is still unreadable, identify the affected part before relying on it.
 
-Use the [long-course workflow](references/long-course.md) when a source index, coverage outline, or independently reviewable chapters would help. A lesson with a continuous experiment, investigation, or branching sequence can keep that experience together in one HTML lesson or plan.
+Use the [long-course workflow](references/long-course.md) when a source index, coverage outline, or independently reviewable chapters would help. A lesson with a continuous experiment, investigation, or branching sequence can keep that experience together in one HTML lesson.
 
 ## Design the layout and visual style
 
@@ -29,7 +29,7 @@ Once the learning flow is clear and before writing the HTML, decide what student
 
 Prioritize PC and iPad layouts by default, with phone layout as a secondary target. Plan desktop mouse and keyboard use and iPad touch use in the expected orientation. Give touch users access to the same evidence and feedback through taps or drags. Follow the devices specified in the teaching brief.
 
-For a short sequence of distinct activities, default to one active scene per desktop screen. Show the course introduction once and leave compact navigation on later scenes. Plan the active title, primary controls, evidence, and continuation to fit the intended viewport together. Mark each such beat with `oneScreen: true` when using the structured player. Split a dense activity into meaningful steps or put supplementary detail behind a disclosure. Use a scrolling layout when the activity requires extended continuous reading or when the teacher requests it.
+For a short sequence of distinct activities, default to one active scene per desktop screen. Show the course introduction once and leave compact navigation on later scenes. Plan the active title, primary controls, evidence, and continuation to fit the intended viewport together. Split a dense activity into meaningful steps or put supplementary detail behind a disclosure. Use a scrolling layout when the activity requires extended continuous reading or when the teacher requests it.
 
 ## Write classroom prompts and feedback
 
@@ -45,13 +45,11 @@ Use the requested teaching language, defaulting to the language of the teacher's
 
 ## Build
 
-Author the lesson in the current Agent session. Use self-contained HTML, CSS, and JavaScript when the design calls for a custom layout or a workspace that shares learner state across steps. Use the [structured authoring contract](references/authoring.md) when the player and its progression, feedback, and editing tools fit. A custom HTML activity can also run within a single beat. For revisions to a structured package, use the [browser editor](references/pipeline.md#edit-a-lesson-in-the-browser).
-
-Package the code, media, and any chosen browser libraries in one HTML file that runs offline.
+Write the lesson directly as HTML, CSS, and JavaScript in the current Agent session. Keep the code, media, and any browser libraries inside one HTML file that opens offline. Use the [reusable interaction helpers](references/simulation.md#reusable-interactions) when they fit the activity.
 
 ## Review and verify
 
-Review the authored source first. Check factual content against the teaching material and check the code against the teaching and visual plan. Trace the learner's actions, state changes, and feedback. Check model logic, branch and reset behavior, and bundled dependencies where relevant. For a structured lesson, include the plan, content, and custom figure code.
+Review the authored source first. Check factual content against the teaching material and check the code against the teaching and visual plan. Trace the learner's actions, state changes, and feedback. Check model logic, branch and reset behavior, and bundled dependencies where relevant.
 
 Once the source review passes, open the actual export offline in a browser. Run the main path as the intended operator, including the key action, its result, and the ending. When responses happen orally or off-screen, confirm that the operator can continue at the planned pace. For the default device targets, verify the PC path and the iPad path in the intended orientation with touch input. Check that the operator can see the main activity, evidence, and continuation together in scenes designed for one screen. Exercise keyboard alternatives where relevant. Check the main path at a phone width when phones are in scope.
 
@@ -67,4 +65,4 @@ For a simulation, [verify the apparatus and evidence at meaningful moments](refe
 
 For direct manipulation, use the primary control in the exported page and check its response during and after the action. Exercise the relevant input methods.
 
-When either check finds a problem, return to the relevant planning, design, or implementation step and revise the affected part. Review the changed source, rebuild, and repeat the affected browser checks. Recheck the main learner path when a change affects shared behavior or navigation. Deliver the final file after the checks pass. State any design assumptions or verification limits that materially affect the result.
+When either check finds a problem, return to the relevant planning, design, or implementation step and revise the affected part. Review the changed source and repeat the affected checks on the updated HTML. Recheck the main learner path when a change affects shared behavior or navigation. Deliver the final file after the checks pass. State any design assumptions or verification limits that materially affect the result.

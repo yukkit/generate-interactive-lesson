@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { blindPair, humanReview, judgePair, lessonCriteria, summarizeJudgments, summarizeLessonRatings, writeReviewSuite } from "../scripts/pairwise.mjs";
-import { createHttpTutorAgent, TUTOR_PROTOCOL, TUTOR_RESPONSE_SCHEMA } from "../scripts/tutor-protocol.mjs";
 
 test("dimension judges see stable candidate slots and no system assignment", async () => {
   const pair=blindPair({id:"p7",kind:"figure",domain:"math",candidates:[
@@ -78,21 +77,4 @@ test("the quality suite compares the same source tasks and retains no partial re
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
-test("an HTTP agent receives the versioned payload and abort signal",async()=>{
-  const abort=new AbortController();
-  let payload;
-  const ask=createHttpTutorAgent("/agent",{
-    fetchImpl:async (path,options)=>{
-      assert.equal(path,"/agent");
-      assert.equal(options.signal,abort.signal);
-      assert.equal(options.headers.get("content-type"),"application/json");
-      payload=JSON.parse(options.body);
-      return Response.json({text:"Ready",commands:[{type:"noop"}]});
-    },
-  });
-  assert.equal((await ask({protocol:TUTOR_PROTOCOL,requestId:"req-1",responseSchema:TUTOR_RESPONSE_SCHEMA,signal:abort.signal})).text,"Ready");
-  assert.equal(payload.protocol,"lesson-tutor/1");
-  assert.ok(payload.responseSchema.properties.commands.items.oneOf.length>=10);
-  assert.equal(payload.signal,undefined);
 });

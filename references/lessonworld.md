@@ -1,8 +1,8 @@
 # Lesson comparison
 
-The authoring workflow and comparison method draw on [LessonWorld](https://lessonworld.fly.dev/#how) and its [paper and appendices](https://lessonworld.fly.dev/paper.pdf). The local compiler, player, and interaction code are independent implementations.
+The authoring workflow and comparison method draw on [LessonWorld](https://lessonworld.fly.dev/#how) and its [paper and appendices](https://lessonworld.fly.dev/paper.pdf). The local comparison tools and interaction helpers are independent implementations.
 
-The browser verifier exercises gestures, readings, and routes. Use blind comparison with the same teaching material to judge how well two lessons support the intended learning. Browser results and teaching ratings answer different questions.
+Exercise the gestures, readings, and learner routes in the browser. Use blind comparison with the same teaching material to judge how well two lessons support the intended learning. Browser results and teaching ratings answer different questions.
 
 ## Evaluate new candidates
 
