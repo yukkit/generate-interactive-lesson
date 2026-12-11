@@ -25,11 +25,15 @@ Use the [long-course workflow](references/long-course.md) when a source index, c
 
 ## Design the layout and visual style
 
-Once the learning flow is clear and before writing the HTML, decide what students should notice first and how the main activity, instructions, evidence, and feedback should sit together. Choose the visual treatment from the material, the learners, and the viewing conditions, such as a projector or a phone. Follow the teacher's requested style when given.
+Once the learning flow is clear and before writing the HTML, decide what students should notice first and where the operator should act. Build the layout around the source, model, or draft students work with. Place instructions, controls, and feedback near the evidence they refer to. Use panels or badges when they clarify a grouping or show a state the learner needs. For projection, prioritize the main visual and legible labels at classroom viewing distance. Choose the visual treatment from the material, the learners, and the viewing conditions. Follow the teacher's requested style when given.
 
 For a short sequence of distinct activities, default to one active scene per desktop screen. Show the course introduction once and leave compact navigation on later scenes. Plan the active title, primary controls, evidence, and continuation to fit the intended viewport together. Mark each such beat with `oneScreen: true` when using the structured player. Split a dense activity into meaningful steps or put supplementary detail behind a disclosure. Use a scrolling layout when the activity requires extended continuous reading or when the teacher requests it.
 
-The Agent makes this decision as part of planning. A short lesson may need only a layout idea and a visual direction. Across several scenes, keep cues consistent where they help students follow the lesson and adapt each layout to its activity.
+## Write classroom prompts and feedback
+
+Give the current task one clear prompt. Use a question as the scene title when it can do that job. Add instructions for details that affect the response, such as the part to inspect, the control to use, or the form of the answer. Put teacher pacing and facilitation notes in a teacher view or disclosure when students have no immediate use for them. Keep any criteria students need for the current task in view.
+
+Write prompts the teacher could read aloud. Name the object and say what to look for, do, or explain. When the learner's action supplies evidence for a follow-up question, show the question with that result. Tie feedback to the actual selection, answer, or state and point to what the learner can check next. For example, "You picked the highest point on the position graph. Compare how steep the line is at each marked point." If the response could come from several misconceptions, give an evidence check the learner can use to retry.
 
 ## Work with the teacher
 
@@ -48,6 +52,8 @@ Package the code, media, and any chosen browser libraries in one HTML file that 
 Review the authored source first. Check factual content against the teaching material and check the code against the teaching and visual plan. Trace the learner's actions, state changes, and feedback. Check model logic, branch and reset behavior, and bundled dependencies where relevant. For a structured lesson, include the plan, content, and custom figure code.
 
 Once the source review passes, open the actual export offline in a browser. Try the learner's main path, including the key action or response, its feedback, and the ending. Check that the main activity and evidence remain easy to find and read at the intended viewing sizes. Check a narrow viewport when phones are in scope and keyboard alternatives where relevant.
+
+Review the screen on entry and after the first meaningful action. Read the title and prompt together, then remove any line whose removal leaves the task, evidence, instructions, and feedback equally clear. Check that the main evidence draws attention before navigation and ancillary notes. For a plausible wrong attempt, check that the feedback matches the attempt and points to evidence the learner can inspect.
 
 For one-screen scenes, check an actual viewport screenshot at normal zoom using the intended desktop size or 1280 × 720 when no size is given. Check that navigation, the primary controls, and their evidence are fully in view together on entry and after the key action, including any newly available submit or continue button. Check without scrolling to each element. If they do not fit, reduce surrounding chrome, reflow the layout, or split the scene while keeping controls and text readable.
 
