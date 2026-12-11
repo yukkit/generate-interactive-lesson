@@ -9,7 +9,7 @@ import { assemble } from "../scripts/lesson.ts";
 import { inspectLesson } from "../scripts/quality.mjs";
 import { validateContent, validatePlan } from "../scripts/validate.mjs";
 
-const input = async (example, file) => JSON.parse(await readFile(new URL(`../examples/${example}/${file}.json`, import.meta.url)));
+const input = async (example, file) => JSON.parse(await readFile(new URL(`./fixtures/${example}/${file}.json`, import.meta.url)));
 const build = fileURLToPath(new URL("../scripts/build.mjs", import.meta.url));
 
 test("authored fixtures satisfy their plan and figure contracts", async () => {
@@ -73,7 +73,7 @@ test("the CLI bundles local material and retains the last export on rejection", 
   const folder = await mkdtemp(join(tmpdir(), "interactive-lesson-"));
   try {
     const sourceDir = join(folder, "lesson");
-    await cp(new URL("../examples/lever/", import.meta.url), sourceDir, { recursive: true });
+    await cp(new URL("./fixtures/lever/", import.meta.url), sourceDir, { recursive: true });
     const plan = join(sourceDir, "plan.json");
     const contentPath = join(sourceDir, "content.json");
     const output = join(folder, "lesson.html");

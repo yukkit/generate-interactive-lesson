@@ -27,20 +27,12 @@ npm test
 
 运行测试和生成离线课件使用本地浏览器与脚本。学生只需用浏览器打开最终 HTML。给长 PDF 建页码索引时，另外安装 Poppler 的 `pdftotext`。
 
-## 跑通一个示例
+## 验证离线编译
 
-编译带探索活动和反馈的三角形面积课件，然后在浏览器里打开 `dist/triangle.html`。
-
-```sh
-node scripts/build.mjs build examples/triangle/plan.json examples/triangle/content.json dist/triangle.html
-```
-
-也可以打包曲线、旋转、分步揭示和动画进度示例，打开 `dist/interactions.html` 直接操作。
+用仓库的杠杆课件测试样例验证编译，再用浏览器打开生成的 `dist/lever.html`。
 
 ```sh
-mkdir -p dist
-cp examples/interaction-components.html dist/interactions.html
-node scripts/embed-simulation.mjs dist/interactions.html
+node scripts/build.mjs build tests/fixtures/lever/plan.json tests/fixtures/lever/content.json dist/lever.html
 ```
 
 ## 制作和验证
@@ -49,4 +41,4 @@ node scripts/embed-simulation.mjs dist/interactions.html
 - [模拟与可复用交互](references/simulation.md)适合定制布局和原生 HTML 场景。
 - [结构化课件工具](references/pipeline.md)涵盖编译、教师编辑和可选的平台导师接口。
 - [长材料与分章工作流](references/long-course.md)涵盖材料索引、章节预览和全课导出。
-- [课例与评估](references/lessonworld.md)涵盖公开教学主题的本地课例、图形和对照方法。
+- [课件对照评估](references/lessonworld.md)说明如何用同一教学任务比较两个成品。

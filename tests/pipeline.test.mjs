@@ -10,7 +10,7 @@ import { figureDocument } from "../scripts/figure.mjs";
 import { verifyFigureDrafts, verifyLesson } from "../scripts/browser.mjs";
 import { replayLesson } from "../scripts/runtime.mjs";
 
-const fixtures = new URL("../examples/triangle/", import.meta.url);
+const fixtures = new URL("./fixtures/triangle/", import.meta.url);
 const root = new URL(".", fixtures).pathname;
 const fixture = async name => JSON.parse(await readFile(new URL(name + ".json", fixtures), "utf8"));
 const french = {
@@ -22,7 +22,7 @@ const french = {
 };
 
 test("single-screen beats surface offscreen controls and answer feedback at the desktop viewport", async () => {
-  const source = new URL("../examples/cross-product/", import.meta.url);
+  const source = new URL("./fixtures/cross-product/", import.meta.url);
   const [plan, content] = await Promise.all(["plan", "content"].map(async name =>
     JSON.parse(await readFile(new URL(`${name}.json`, source), "utf8"))));
   for (const id of ["look", "compare-angles", "decide-direction"]) {

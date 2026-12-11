@@ -45,13 +45,18 @@ test("a human lesson review includes six ratings for each candidate",()=>{
 
 test("the quality suite compares the same source tasks and retains no partial review", async () => {
   const root = await mkdtemp(join(tmpdir(), "lesson-pairs-"));
-  const manifest = new URL("../examples/quality/suite.json", import.meta.url).pathname;
+  const manifest = join(root, "suite.json");
   const first = join(root, "first");
   const second = join(root, "second");
   const output = join(root, "reviews");
   try {
-    const { tasks } = JSON.parse(await readFile(manifest, "utf8"));
+    const tasks = [
+      { id: "chart", domain: "math", request: "chart.json", transfer: "Read a second point on the chart." },
+      { id: "experiment", domain: "science", request: "experiment.json", transfer: "Explain a new measurement." },
+    ];
+    await writeFile(manifest, JSON.stringify({ tasks }));
     for (const task of tasks) {
+      await writeFile(join(root, task.request), JSON.stringify({ objective: task.transfer }));
       for (const [folder, text] of [[first, "Candidate lesson one"], [second, "Candidate lesson two"]]) {
         const lesson = join(folder, task.id);
         await mkdir(lesson, { recursive: true });

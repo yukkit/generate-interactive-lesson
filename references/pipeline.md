@@ -10,7 +10,9 @@ node scripts/browser.mjs plan.json content.json storyboard/
 node scripts/build.mjs build plan.json content.json lesson.html
 ```
 
-The browser verifier visits every visible beat at desktop and phone widths. It exercises declared gestures, checks visible readings against planned expectations, validates learner routes, and writes findings and a replay to standard output. For `oneScreen: true` beats it checks the required content and actions at 1280 × 720 without scrolling, using a playable entry route and sampled interaction and answer states. Pass a storyboard directory to keep rendered frames at both widths. Marked desktop beats capture the viewport. The report records the viewport width for each frame. Phone filenames carry a width prefix. Inspect the frames and source for teaching accuracy, fix the affected beat or figure, and re-run verification before publishing.
+The browser verifier visits every visible beat at desktop and phone widths using desktop input. It exercises declared gestures, checks visible readings against planned expectations, validates learner routes, and writes findings and a replay to standard output. For `oneScreen: true` beats it checks the required content and actions at 1280 × 720 without scrolling, using a playable entry route and sampled interaction and answer states. Pass a storyboard directory to keep rendered frames at both widths. Marked desktop beats capture the viewport. The report records the viewport width for each frame. Phone-width filenames carry a width prefix.
+
+Use the report for behavior and layout. For an iPad target, also open the final export at the intended tablet size and orientation and exercise its key actions with touch. Follow the [lesson review](../SKILL.md#review-and-verify) to check teaching accuracy and how learners use the result of each core action. Fix the affected beat or figure and re-run verification before publishing.
 
 For independently authored chapters, use the [long-course workflow](long-course.md) to check source coverage, track reviewed revisions, and build the complete offline course.
 
@@ -79,6 +81,6 @@ Each turn applies its commands in order to a draft session. The player commits t
 
 Attach local WAV, MP3, OGG, or M4A narration through each beat's `audio` field. Caption entries use `{start, end, text}` in seconds and must be ordered without overlap. Supply short phrases or individual words. The player uses audio time for captions and figure cues, and offers a caption toggle and playback rate.
 
-## Public reference gallery and evaluation
+## Lesson comparison
 
-See [the LessonWorld reconstruction](lessonworld.md) for the gallery, observation boundaries, and comparison and evaluation commands.
+Use the [lesson comparison workflow](lessonworld.md) to evaluate two finished lessons against the same teaching task.

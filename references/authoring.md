@@ -11,7 +11,7 @@ node scripts/build.mjs plan /path/to/plan.json
 node scripts/build.mjs build /path/to/plan.json /path/to/content.json /path/to/lesson.html
 ```
 
-`examples/` contains complete inputs, including a double-slit bench, a movable telescope lens, and vectors whose endpoints the learner can drag. They use the same compiler and player. Keep content and its media in the same directory or descendant directories. Export to a distinct file so the independent figure remains editable. A failed build preserves the prior HTML. The compiler merges plain data through the constructors in `scripts/lesson.ts`.
+Keep content and its media in the same directory or descendant directories. Export to a distinct file so the independent figure remains editable. A failed build preserves the prior HTML. The compiler merges plain data through the constructors in `scripts/lesson.ts`.
 
 ## Plan
 
@@ -28,6 +28,8 @@ Each beat has `id`, `type`, and a short `intent`. The starting beat and transiti
 | `reflect` | `next` | Accept a written interpretation or argument and show guidance for self-review. The learner then continues. |
 | `branch` | `skill` or `misconception`, `ifMet`, `ifMissing` | Send the learner to a visible beat based on an earned skill or a recorded error. |
 | `end` | | Show a summary and offer a restart. |
+
+On forward navigation, the player carries skill and misconception flags and initializes the next beat with its own control values and a fresh answer. When later steps need the learner's actual measurements, markings, or draft, keep those steps within one custom HTML activity in a single beat or use a standalone HTML workspace. Verify that the learner's actual work stays available as the task advances.
 
 Add `visual` to a visible beat when the figure has a teaching purpose worth specifying. Describe what students should see, do, or compare. Across beats, reveal a new relationship, hold a quantity fixed, or show the same result in a different representation when that helps. The beat needs a figure when a visual purpose is planned.
 
@@ -92,7 +94,7 @@ Each figure has an accessible `title`. Interactive figures can declare `layers` 
 
 - **Image.** `{ kind: "image", title, file }` embeds a local raster image or SVG. A beat's pose uses `{ id }`. Use this for a reference figure without controls.
 - **Declarative SVG.** `{ kind: "svg", title, controls, scenes, viewBox, parts }`. `controls` lists control ids, `scenes` maps scene ids to visible part ids, and `viewBox` is `[x, y, width, height]`. Parts have `id`, `type`, `tone` (`ink`, `accent`, or `muted`), and the shape fields shown in the triangle example. Supported parts are line, rect, circle, polygon, and text. A coordinate can be a number or `{ control, scale?, offset? }`. Toggles evaluate to 0/1 in bindings.
-- **Independent HTML.** `{ kind: "html", title, controls, scenes, file }`. Supply a UTF-8, self-contained HTML file. The player renders it in its own sandboxed iframe. An embedding host must allow an about:srcdoc child for this figure mode. Standalone playback already permits it. Network access, form submissions, and external navigation are outside the figure contract. Include inline code and styles, and embed local visual assets. On a message from `window.parent` with `type: "lesson-figure-state"`, render from `{ scene, values, parts, layers, highlight }`. Treat these as the full current pose, including after going back or restarting. Match `scenes` to what the page actually draws. See `examples/lever/lever.html` for a figure driven by player controls.
+- **Independent HTML.** `{ kind: "html", title, controls, scenes, file }`. Supply a UTF-8, self-contained HTML file. The player renders it in its own sandboxed iframe. An embedding host must allow an about:srcdoc child for this figure mode. Standalone playback already permits it. Network access, form submissions, and external navigation are outside the figure contract. Include inline code and styles, and embed local visual assets. On a message from `window.parent` with `type: "lesson-figure-state"`, render from `{ scene, values, parts, layers, highlight }`. Treat these as the full current pose, including after going back or restarting. Match `scenes` to what the page actually draws.
 
 For a smaller HTML figure draft, use `figureDocument("2d", body, code)` or `figureDocument("3d", body, code)` from `scripts/figure.mjs`. Supply an HTML fragment and a script defining `render(state, api)`. The scaffold handles the state message and provides `api.stage`, `api.svg`, `api.evaluate` for numeric expressions, and `api.project` for the 3D mode. To check a figure before writing the full lesson, call `verifyFigureDrafts(figures, blueprint, { root, language })` from `scripts/browser.mjs`. In the blueprint, give each figure a `probes` map from scene names to fixed control values for preview.
 
@@ -104,7 +106,7 @@ Give a control a `gesture` when its input is part of an HTML figure. The player 
 2. Use `api.change(id, value, pose.epoch)` with the figure scaffold. For independent HTML, send `parent.postMessage({type: "lesson-figure-control", epoch: pose.epoch, control: id, value}, "*")`. The epoch identifies the visit. Capture it at the start of a gesture, especially when the handle uses pointer capture or asynchronous work. Render previews locally and commit once per completed drag.
 3. Declare a representative gesture on the control for the browser verifier. The options are `{type: "click"}`, `{type: "hover"}`, `{type: "drag", by: [x, y]}` (offset as fractions of the frame), `{type: "press", key: "ArrowRight"}`, and `{type: "fill", value: "2*x"}`. Pick an action that changes the control from its initial value. Maintain a keyboard path to equivalent interactions.
 
-See [the double-slit experiment](../examples/double-slit/content.json) for a real screen and slit clamp that students drag. The verifier checks the gesture at both supported viewport sizes and fails when the course receives no valid change. For a gated beat, it also tries the goal on the live UI. If the representative gestures alone do not reach the goal, add `goalGestures: [{control, gesture}]` to the beat's content with the steps that do.
+The verifier checks the gesture at both supported viewport sizes and fails when the course receives no valid change. For a gated beat, it also tries the goal on the live UI. If the representative gestures alone do not reach the goal, add `goalGestures: [{control, gesture}]` to the beat's content with the steps that do.
 
 ## Browser review
 
@@ -112,4 +114,4 @@ Open the exported file directly or serve it on a temporary local origin. Inspect
 
 To repair a late problem, keep the last working HTML, edit the owning beat or figure, rebuild, and repeat the affected routes. Publish the final file only after it passes. The browser checks establish behavior and layout. Check educational accuracy directly against the source material.
 
-Run `node scripts/benchmark.mjs` to check all bundled examples, or pass lesson directories as arguments to check a chosen set. The JSON report records gesture coverage, replay reachability, and findings per lesson. It is a local behavioral benchmark. For LessonBench-style comparisons, use the same source and interaction specification for every system, randomize candidate order, and separate automated behavior from ratings of fidelity and teaching quality. See [LessonWorld §4 and Appendices B–C](https://lessonworld.fly.dev/paper.pdf#page=5).
+Run `node scripts/benchmark.mjs` to check the repository's structured lesson test fixtures, or pass directories containing `plan.json` and `content.json` to check a chosen set. The JSON report records gesture coverage, replay reachability, and findings per lesson. It is a local behavioral benchmark. For LessonBench-style comparisons, use the same source and interaction specification for every system, randomize candidate order, and separate automated behavior from ratings of fidelity and teaching quality. See [LessonWorld §4 and Appendices B–C](https://lessonworld.fly.dev/paper.pdf#page=5).

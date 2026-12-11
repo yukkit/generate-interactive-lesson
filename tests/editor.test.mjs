@@ -11,7 +11,7 @@ test("the teacher can replace a figure and edit a question with a verified expor
   const dir = await mkdtemp(join(tmpdir(), "lesson-editor-"));
   const source = join(dir, "source");
   const destination = join(dir, "revision");
-  const fixture = filename => readFile(new URL("../examples/cross-product/" + filename, import.meta.url));
+  const fixture = filename => readFile(new URL("./fixtures/cross-product/" + filename, import.meta.url));
   let running;
   let browser;
   try {

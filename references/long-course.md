@@ -1,6 +1,6 @@
 # Author a course from longer material
 
-Use the source index and outline when a broad teaching scope makes coverage hard to track. The chapter tools are useful when sections can be authored and reviewed independently. For a continuous experience that shares state or an apparatus across sections, use one native HTML lesson or one structured plan and keep the source index as a reference. Keep a focused request at the requested scope even when the supporting textbook is long.
+Use the source index and outline when a broad teaching scope makes coverage hard to track. The chapter tools are useful when sections can be authored and reviewed independently. For a continuous experience that depends on learner work or apparatus state across steps, keep those steps in one HTML activity. It can be a standalone lesson or a single beat within the [structured player](authoring.md#plan). Keep the source index as a reference and match the teaching scope to the request.
 
 ## Index the source and outline the course
 

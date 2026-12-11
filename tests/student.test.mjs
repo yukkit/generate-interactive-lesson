@@ -6,7 +6,7 @@ import { compileLesson } from "../scripts/build.mjs";
 import { verifyLesson } from "../scripts/browser.mjs";
 
 test("phone lesson puts the prediction before the diagram and allows exploration, remediation and retry", { timeout: 30000 }, async () => {
-  const folder = new URL("../examples/lever/", import.meta.url);
+  const folder = new URL("./fixtures/lever/", import.meta.url);
   const input = async name => JSON.parse(await readFile(new URL(name + ".json", folder), "utf8"));
   const plan = await input("plan");
   const content = await input("content");
@@ -54,7 +54,7 @@ test("phone lesson puts the prediction before the diagram and allows exploration
 });
 
 test("the slit clamp accepts a reachable decimal step from the keyboard", { timeout: 30000 }, async () => {
-  const folder = new URL("../examples/double-slit/", import.meta.url);
+  const folder = new URL("./fixtures/double-slit/", import.meta.url);
   const input = async name => JSON.parse(await readFile(new URL(name + ".json", folder), "utf8"));
   const plan = await input("plan");
   const content = await input("content");
@@ -94,7 +94,7 @@ test("the slit clamp accepts a reachable decimal step from the keyboard", { time
 });
 
 test("an actual screen drag unlocks the lesson, persists, and leads to written feedback and retry", { timeout: 40000 }, async () => {
-  const folder = new URL("../examples/double-slit/", import.meta.url);
+  const folder = new URL("./fixtures/double-slit/", import.meta.url);
   const input = async name => JSON.parse(await readFile(new URL(name + ".json", folder), "utf8"));
   const { html } = await compileLesson(await input("plan"), await input("content"), { root: folder.pathname });
   const browser = await chromium.launch({ executablePath: process.env.LESSON_CHROMIUM || undefined });
@@ -145,7 +145,7 @@ test("an actual screen drag unlocks the lesson, persists, and leads to written f
 });
 
 test("verification rejects a gesture that changes the instrument but never reaches the goal", { timeout: 60000 }, async () => {
-  const folder = new URL("../examples/telescope/", import.meta.url);
+  const folder = new URL("./fixtures/telescope/", import.meta.url);
   const input = async name => JSON.parse(await readFile(new URL(name + ".json", folder), "utf8"));
   const content = await input("content");
   content.beats.focus.goalGestures[0].gesture.by[0] = .03;

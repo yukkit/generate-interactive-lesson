@@ -12,7 +12,7 @@ test("packs reusable interactions and they work offline at both viewport sizes",
   const html = join(folder, "lesson.html");
   const embed = fileURLToPath(new URL("../scripts/embed-simulation.mjs", import.meta.url));
   try {
-    await copyFile(new URL("../examples/interaction-components.html", import.meta.url), html);
+    await copyFile(new URL("./fixtures/interaction-components.html", import.meta.url), html);
     execFileSync(process.execPath, [embed, html]);
     const exportText = await readFile(html, "utf8");
     execFileSync(process.execPath, [embed, html]);

@@ -34,7 +34,7 @@ To bundle these helpers, place `<!-- lesson-simulation -->` above the lesson scr
 
 ## Reusable interactions
 
-Add component names to the marker, as in `<!-- lesson-simulation: plot, orbit -->`. The embed script includes the base helpers and the named components. The [editable example](../examples/interaction-components.html) shows the components together. Copy it to your working directory and run the embed script before opening it. Reuse the code for the needed activity and author its own model, text, and visuals.
+Add component names to the marker, as in `<!-- lesson-simulation: plot, orbit -->`. The embed script includes the base helpers and the named components. Run the embed script on the activity before opening it.
 
 | Use | API |
 | --- | --- |
@@ -55,7 +55,7 @@ For a recording, inspect the graph at startup and during the run. Check a moment
 
 For comparison presets, run the contrasting setups and check the conditions shown beside each result. Confirm that a new setup starts with the intended state and that the comparison uses the intended variables, units, and scale. Switch back once and check that a previous reading is shown only when its run is explicitly retained for comparison.
 
-With the local Playwright dependencies installed, use the [export checker](../scripts/verify-simulation.mjs) for desktop and phone checks. For a PC-only lesson, use the session's browser tools at the intended desktop size.
+With the local Playwright dependencies installed, use the [export checker](../scripts/verify-simulation.mjs) for its desktop and phone presets. For an iPad target, also run the key actions at the intended tablet size and orientation with touch input. Use the session's browser tools when the lesson calls for a specific viewport.
 
 ```sh
 node scripts/verify-simulation.mjs lesson.html checks.mjs storyboard/
