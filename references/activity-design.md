@@ -13,9 +13,33 @@ A short explanation can introduce a method. A checkpoint makes a judgment observ
 | Simulation | Change a condition and explain how the model responds | Identify the part the learner operates and the observation their action should produce. Follow the [experiment design and verification guide](simulation.md#design-the-experiment) for apparatus, trial records, and comparisons. |
 | Interactive diagram | Trace a sequence, explore a structure, or follow a relationship | Use named parts and meaningful paths or layers. Give the learner a relationship to locate or explain. Check that a reveal, selection, or change of layer exposes the part the instructions name. Use the [step helper](simulation.md#reusable-interactions) when a sequence of reveals fits. |
 | Code activity | Trace an algorithm, edit a rule, or test a program | Give the learner a tractable input and show the effect of a change on output or execution. Check a successful attempt and an input that exposes a likely mistake. When execution is part of the task, define the available operations and verify them offline. |
-| Game or challenge | Make consequential decisions under a rule, or practice a skill through repeated attempts | Make success depend on the target strategy or skill. Show the outcome of a choice and allow the learner to revise their approach. Check that a viable strategy succeeds, a relevant poor choice has a visible consequence, and a retry behaves as intended. |
+| Game or challenge | Make consequential decisions under a rule, or practice a skill through repeated attempts | Use the [game design guide](#games-and-challenges) to connect the goal, player actions, feedback, and success to the skill learners should practice. |
 | Spatial exploration | Inspect a relationship that changes across viewpoints, sections, or orientations | Choose the views and clipping or layer controls that reveal the needed structure. Give learners a question to answer from the view. Check the relevant poses and a way to return to the initial view. Use the [orbit helper](simulation.md#reusable-interactions) when it fits. |
 | Procedural practice | Perform an operation and decide what to do from its outcome | Show the consequence of each decision in the workspace. Let learners correct the relevant step, keep valid work where the task allows it, and check whether they reached the intended result. |
+
+## Games and challenges
+
+Use the teacher's theme when supplied. Otherwise choose a concise theme grounded in what players need to learn and do. Prefer a believable scene where players have a recognizable role, work with objects or information that belong there, and see the situation change through play. Use convincing proportions, materials, lighting, and equipment details where they help players recognize the setting or act in it. Introduce the situation briefly and let the scene carry it. A simple challenge fits when it serves the activity better.
+
+Give players a concrete goal they can recognize in the game. Build a repeatable loop of making a meaningful move, seeing or measuring its consequence, and deciding how to retry or advance. Show success in the scene or its working state. Add animation or sound when it makes the situation, action, or result easier to recognize or more satisfying.
+
+### Layout for the players
+
+Choose the layout from who can act at the same time and what they share.
+
+- **Single player.** Give one main play area visual priority. Keep the goal, controls, and feedback near the action.
+- **Independent players on one screen.** Give each player an equally usable play area with local controls, feedback, and progress. A side-by-side split suits two players when both areas are legible and the device can handle their inputs. Keep shared scores or round information together.
+- **Shared or turn-based play.** Use one board for shared play state. Show who can act, what each person or team controls, and how the shared state changes. Use turns or teams when they fit the task and make the available space or input usable for the group.
+
+### Stage progression
+
+When the game has stages, introduce the core action as needed, then change the problem or constraint so players apply it in a new way. Show the current goal and make the condition for advancing clear. Leave enough time to inspect the result or use feedback to retry.
+
+For independent play, let each player advance when they meet their own condition. Use shared transitions when a common turn, result, or discussion calls for one. In competition, show each player's progress and scoring. Base success on the target skill. When comparing scores or times, give players comparably demanding tasks and similar opportunities to act.
+
+### Verify the game
+
+Play a viable strategy, try a plausible mistake, and use the feedback to retry. Check that advancing demonstrates the intended skill. When the goal is to build or reason, use the resulting construction, prediction, or explanation as evidence. At the intended size and input method, test the promised play arrangement. When players act simultaneously, exercise concurrent inputs. For independent play, advance one player while another is still acting. For shared turns, verify who can act and which state carries forward.
 
 ## Paginated layout
 

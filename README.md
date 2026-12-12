@@ -13,7 +13,10 @@ mkdir -p ~/.codex/skills
 ln -s "$PWD" ~/.codex/skills/generate-interactive-lesson
 ```
 
-调用 `$generate-interactive-lesson` 并提供材料、学生对象和教学目标。新课默认一次和老师确认一个小决策。说「直接交付」时，Agent 会自行规划、制作和验收。
+调用 `$generate-interactive-lesson` 时，可以从一句教学目标或一份范围明确的材料开始。
+
+- 「我想把这段电路内容做成比赛，先帮我想想怎么玩。」Agent 会给出可行的活动，并引导老师逐个确定会影响教学的选择。
+- 「用这份电路讲义做个双人小游戏。」Agent 会自行选择玩法、关卡和通关条件，制作并验收成品。
 
 ## 运行本地工具
 
